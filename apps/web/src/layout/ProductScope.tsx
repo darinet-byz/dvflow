@@ -16,8 +16,8 @@ import { useAsyncData } from '../lib/useAsyncData'
 import { useSession } from '../lib/useSession'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
-import { Skeleton } from '../ui/Feedback'
 import { cn } from '../ui/cn'
+import { ProductPickerGrid, ProductPickerSkeleton } from './ProductPickerGrid'
 import { LOGIN_PATH } from './navigation'
 
 /**
@@ -282,7 +282,7 @@ export function ProductPickerScreen({ overlay = false }: { overlay?: boolean }) 
   return (
     <div className={cn(overlay ? 'fixed inset-0 z-[80] overflow-y-auto bg-page' : 'bg-page')}>
       <div className="flex min-h-screen items-start justify-center p-4 sm:items-center sm:p-6">
-        <Card className="w-full max-w-2xl">
+        <Card className="w-full max-w-4xl">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[18px] font-bold tracking-tight text-ink">DVFLOW</p>
@@ -297,14 +297,14 @@ export function ProductPickerScreen({ overlay = false }: { overlay?: boolean }) 
             {switching ? 'Ganti Produk' : 'Pilih Produk Dulu'}
           </h1>
           {scope.loading && scope.options.length === 0 ? (
-            <div className="mt-4" aria-busy="true"><Skeleton height={120} /></div>
+            <ProductPickerSkeleton />
           ) : scope.error !== null && scope.options.length === 0 ? (
             <div className="mt-4 flex flex-col items-start gap-3">
               <p className="text-[13px] text-danger">{scope.error}</p>
               <Button variant="secondary" size="sm" onClick={scope.reload}>Coba lagi</Button>
             </div>
           ) : (
-            <div className="mt-4 flex flex-col gap-2">
+            <div className="mt-4 flex flex-col gap-3">
               {scope.error === null ? null : (
                 <p className="text-[12px] text-danger">
                   {scope.error}{' '}
@@ -325,48 +325,12 @@ export function ProductPickerScreen({ overlay = false }: { overlay?: boolean }) 
                   ) : null}
                 </div>
               ) : (
-                <>
-                  <div className="max-h-[320px] overflow-y-auto rounded-md border border-line">
-                    {scope.options.map((option) => {
-                      const active = scope.chosen && option.value === scope.code
-                      return (
-                        <button
-                          key={option.value}
-                          type="button"
-                          aria-label={`${option.value} ${productOptionName(option)}`}
-                          onClick={() => scope.choose(option.value)}
-                          className={cn(
-                            'flex w-full items-center gap-3 border-b border-line px-4 py-3 text-left last:border-b-0',
-                            active ? 'bg-primary-soft' : 'hover:bg-soft',
-                          )}
-                        >
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-[13px] font-semibold text-ink">{option.value}</span>
-                            <span className="block text-[12px] text-ink-soft">{productOptionName(option)}</span>
-                          </span>
-                          {active ? <span className="shrink-0 text-[11px] font-semibold text-primary">Aktif</span> : null}
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Semua Produk"
-                    onClick={() => scope.choose('')}
-                    className={cn(
-                      'flex w-full items-center gap-3 rounded-md border px-4 py-3 text-left',
-                      scope.chosen && scope.code === ''
-                        ? 'border-primary bg-primary-soft'
-                        : 'border-line bg-soft hover:border-primary/40',
-                    )}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-semibold text-ink">Semua Produk</span>
-                      <span className="block text-[12px] text-ink-soft">Data gabungan semua produk yang ditugaskan kepada Anda.</span>
-                    </span>
-                    {scope.chosen && scope.code === '' ? <span className="shrink-0 text-[11px] font-semibold text-primary">Aktif</span> : null}
-                  </button>
-                </>
+                <ProductPickerGrid
+                  options={scope.options}
+                  chosen={scope.chosen}
+                  activeCode={scope.code}
+                  onChoose={scope.choose}
+                />
               )}
             </div>
           )}

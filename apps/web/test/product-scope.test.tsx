@@ -186,6 +186,31 @@ describe('product scope: layar pilih full-screen', () => {
     expect(screen.getByRole('button', { name: /Semua Produk/ })).toBeTruthy()
   })
 
+  it('menampilkan card grid maksimal 3 kolom dengan "Semua Produk" selalu di posisi pertama', async () => {
+    vi.mocked(fetchProductOptions).mockResolvedValue([
+      ...PRODUCTS,
+      { value: 'WB', label: 'WB — Webinar Bisnis', name: 'Webinar Bisnis' },
+      { value: 'WS', label: 'WS — Workshop Intensif', name: 'Workshop Intensif' },
+    ])
+    renderShell('/')
+    await screen.findByText('Pilih Produk Dulu')
+
+    const grid = await screen.findByTestId('product-picker-grid')
+    expect(grid.className).toContain('grid')
+    expect(grid.className).toContain('grid-cols-1')
+    expect(grid.className).toContain('sm:grid-cols-2')
+    expect(grid.className).toContain('md:grid-cols-3')
+
+    const cards = within(grid).getAllByRole('button')
+    expect(cards.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Semua Produk',
+      'KM Kuliner Masteri',
+      'SO Seminar Online',
+      'WB Webinar Bisnis',
+      'WS Workshop Intensif',
+    ])
+  })
+
   it('memilih produk membuka shell, menampilkan nama produk, dan mengingat pilihan', async () => {
     renderShell('/')
     await screen.findByText('Pilih Produk Dulu')
@@ -348,6 +373,11 @@ describe('product scope: ganti produk', () => {
     expect(await screen.findByText('Ganti Produk')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Batal' })).toBeTruthy()
     expect(screen.queryByRole('navigation', { name: 'Menu utama' })).toBeNull()
+    const kmCard = screen.getByRole('button', { name: /KM/ })
+    const allCard = screen.getByRole('button', { name: 'Semua Produk' })
+    expect(kmCard.getAttribute('aria-pressed')).toBe('true')
+    expect(within(kmCard).getByText('Aktif')).toBeTruthy()
+    expect(allCard.getAttribute('aria-pressed')).toBe('false')
     // A100: picker adalah overlay; shell tetap terpasang (node yang sama) dan inert.
     expect(screen.getByText('Halaman KM')).toBe(pageBefore)
     expect(pageBefore.closest('[inert]')).not.toBeNull()
