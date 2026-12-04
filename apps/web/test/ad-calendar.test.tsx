@@ -83,10 +83,15 @@ vi.mock('../src/lib/session', async (importOriginal) => {
 const { CalendarPage } = await import('../src/pages/calendar/CalendarPage')
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-15T08:00:00.000Z'))
   requestMock.mockClear()
   sessionState.permissions = ['operasional.event_calendar', 'action.manage_event_calendar', 'action.manage_ad_calendar']
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 function renderCalendar() {
   render(
