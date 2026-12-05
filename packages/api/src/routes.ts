@@ -37,7 +37,7 @@ import { createAdCalendar, deleteAdCalendar, listAdCalendar, updateAdCalendar } 
 import { cancelAiDraft, confirmAiDraft, fonnteWebhook, getAiSettings, listAiDrafts, listAiRuns, saveAiSettings, testAiSettings } from './ai/handlers'
 import { getPerformanceKpi, savePerformanceKpi } from './performance/handlers'
 import { orderOnlineWebhook } from './webhooks/handlers'
-import { batchRemapOrders, deleteAlias, deleteUnmappedOrders, listAliases, listUnmappedOrders, saveAlias } from './aliases/handlers'
+import { batchRemapOrders, deleteAlias, deleteUnmappedOrders, listAliases, listUnmappedOrders, saveAlias, syncUnmappedOrders } from './aliases/handlers'
 import { getDataSummary, purgeExpiredUnmapped, resetData } from './developer/handlers'
 import { markPresensiPresent, resetPresensi } from './presensi/handlers'
 import {
@@ -135,6 +135,7 @@ export const ROUTES: Route[] = [
   { method: 'DELETE', path: '/api/product-aliases/:id', handler: deleteAlias, auth: 'access' },
   { method: 'GET', path: '/api/orders/unmapped', handler: listUnmappedOrders, auth: 'access' },
   { method: 'POST', path: '/api/orders/batch-remap', handler: batchRemapOrders, auth: 'access' },
+  { method: 'POST', path: '/api/orders/unmapped/sync', handler: syncUnmappedOrders, auth: 'access' },
   { method: 'POST', path: '/api/orders/unmapped/delete', handler: deleteUnmappedOrders, auth: 'access' },
 
   // Scanner (operator terautentikasi).

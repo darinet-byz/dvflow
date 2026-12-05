@@ -92,3 +92,34 @@ it('A40: hapus order terpilih lewat modal konfirmasi', async () => {
     body: { orderIds: ['SOLO-9'] },
   }))
 })
+
+it('A104: tombol Sinkronisasikan Order memanggil POST /api/orders/unmapped/sync dan memuat ulang daftar', async () => {
+  let listCalls = 0
+  vi.mocked(authorizedRequest).mockImplementation(async (path, options) => {
+    if (path === '/api/orders/unmapped/sync' && options?.method === 'POST') {
+      return {
+        scanned: 2,
+        matched: 1,
+        matched_by_alias: 1,
+        matched_by_parser: 0,
+        updated_count: 1,
+        remaining_unmatched: 1,
+        has_more: false,
+      }
+    }
+    if (typeof path === 'string' && path.includes('/api/orders/unmapped')) {
+      listCalls += 1
+      return { rows: [] }
+    }
+    return { rows: [] }
+  })
+
+  render(<OrderUnmappedPage />)
+  const syncBtn = await screen.findByRole('button', { name: 'Sinkronisasikan Order' })
+  fireEvent.click(syncBtn)
+
+  await vi.waitFor(() =>
+    expect(authorizedRequest).toHaveBeenCalledWith('/api/orders/unmapped/sync', { method: 'POST' }),
+  )
+  await vi.waitFor(() => expect(listCalls).toBeGreaterThanOrEqual(2))
+})

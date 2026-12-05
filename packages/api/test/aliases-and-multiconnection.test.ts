@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createApiWithEnv, createFakeState, createTestEnv, fakeOrder, makeRequest } from './helpers'
 import { saveConnection } from '../src/integrations/handlers'
 import { resolveProductAlias } from '../src/webhooks/handlers'
-import { listAliases, saveAlias, deleteAlias, batchRemapOrders } from '../src/aliases/handlers'
+import { listAliases, saveAlias, deleteAlias, batchRemapOrders, syncUnmappedOrders } from '../src/aliases/handlers'
 import type { RouteContext } from '../src/router'
 import type { Db } from '../src/db/types'
 
@@ -216,6 +216,68 @@ describe('Multi-Webhook & Alias Produk (Masa Transisi)', () => {
       p_canonical_target: 'KM01SO392 - S1 - Solo',
       p_save_alias: true,
       p_alias_name: 'Workshop Kuliner Solo VIP',
+    }))
+  })
+
+  it('A104: syncUnmappedOrders memetakan order unmapped via daftar alias + parser 3 format tanpa menyimpan alias baru', async () => {
+    const user = { id: 'admin-1', role: 'developer', active: true }
+    const rpcMock = vi.fn(async (_fn: string, params: { p_order_ids: string[] }) => ({
+      success: true,
+      updated_count: params.p_order_ids.length,
+      alias_saved: false,
+    }))
+
+    const db = {
+      selectRows: vi.fn(async (table: string) => {
+        if (table === 'users') return [user]
+        if (table === 'orders') {
+          return [
+            { order_id: 'SOLO-1', product_raw: 'Workshop Kuliner Solo VIP' },
+            { order_id: 'SOLO-2', product_raw: 'KM01SO392 - S1 - Solo' },
+            { order_id: 'SOLO-3', product_raw: 'Nama Produk Tidak Dikenal' },
+          ]
+        }
+        if (table === 'product_aliases') {
+          return [
+            { alias_name_normalized: 'workshop kuliner solo vip', canonical_target: 'KM01SO392 - S1 - Solo' },
+          ]
+        }
+        if (table === 'products') return [{ code: 'KM', name: 'Kuliner Masteri', active: true }]
+        if (table === 'advertisers') return [{ code: '01', name: 'Zul', active: true }]
+        if (table === 'event_types') return [{ code: 'SO', name: 'Seminar Offline', kind: 'seminar', active: true }]
+        if (table === 'sessions_config') return [{ code: 'S1', name: 'Sesi 1', active: true }]
+        return []
+      }),
+      rpc: rpcMock,
+    } as unknown as Db
+
+    const context = {
+      db,
+      claims: { sub: 'admin-1' },
+      url: new URL('https://dvflow.test/api/orders/unmapped/sync'),
+      request: new Request('https://dvflow.test/api/orders/unmapped/sync', { method: 'POST' }),
+      params: {},
+      now: new Date(),
+    } as unknown as RouteContext
+
+    const res = await syncUnmappedOrders(context)
+    expect(res.status).toBe(200)
+    const json = await res.json()
+    expect(json.data).toEqual({
+      scanned: 3,
+      matched: 2,
+      matched_by_alias: 1,
+      matched_by_parser: 1,
+      updated_count: 2,
+      remaining_unmatched: 1,
+      has_more: false,
+    })
+    expect(rpcMock).toHaveBeenCalledTimes(1)
+    expect(rpcMock).toHaveBeenCalledWith('batch_remap_orders', expect.objectContaining({
+      p_order_ids: ['SOLO-1', 'SOLO-2'],
+      p_canonical_target: 'KM01SO392 - S1 - Solo',
+      p_save_alias: false,
+      p_alias_name: null,
     }))
   })
 })

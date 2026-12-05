@@ -135,3 +135,77 @@ describe('team delete policy', () => {
     expect((await readBody<{ error: { code: string } }>(advertiser)).error.code).toBe('USER_HAS_DATA')
   })
 })
+
+describe('A104: buat pengiklan baru inline saat tambah tim', () => {
+  it('developer dapat membuat pengiklan baru + akun advertiser sekaligus dalam 1 request', async () => {
+    const { state, request, developerToken } = await setup(false)
+    const initialAdvCount = state.config.advertisers.length
+
+    const response = await request('POST', '/api/internal/users', developerToken, {
+      username: 'adv_baru',
+      display_name: 'Rina',
+      initial_password: 'password123',
+      role: 'advertiser',
+      has_all_product_access: false,
+      product_codes: ['KM'],
+      new_advertiser: { name: 'Rina', code: '12', salutation: 'Mbak' },
+    })
+
+    expect(response.status).toBe(201)
+    const body = await readBody<{
+      data: {
+        user: { username: string; role: string }
+        advertiser: { id: string; name: string; code: string; salutation: string | null }
+      }
+    }>(response)
+    expect(body.data.user.username).toBe('adv_baru')
+    expect(body.data.advertiser.code).toBe('12')
+    expect(body.data.advertiser.name).toBe('Rina')
+    expect(state.config.advertisers.length).toBe(initialAdvCount + 1)
+  })
+
+  it('menolak username duplikat sebelum membuat baris pengiklan yatim', async () => {
+    const { state, request, developerToken } = await setup(false)
+    const initialAdvCount = state.config.advertisers.length
+
+    const response = await request('POST', '/api/internal/users', developerToken, {
+      username: 'adv1',
+      display_name: 'Duplikat',
+      initial_password: 'password123',
+      role: 'advertiser',
+      has_all_product_access: false,
+      product_codes: ['KM'],
+      new_advertiser: { name: 'Duplikat', code: '15' },
+    })
+
+    expect(response.status).toBe(409)
+    expect((await readBody<{ error: { code: string } }>(response)).error.code).toBe('USERNAME_TAKEN')
+    expect(state.config.advertisers.length).toBe(initialAdvCount)
+  })
+
+  it('menolak kode pengiklan yang bukan 2 digit atau user tanpa izin config.produk', async () => {
+    const { request, developerToken, managerToken } = await setup(false)
+
+    const badCode = await request('POST', '/api/internal/users', developerToken, {
+      username: 'adv_badcode',
+      display_name: 'Bad',
+      initial_password: 'password123',
+      role: 'advertiser',
+      has_all_product_access: false,
+      product_codes: ['KM'],
+      new_advertiser: { name: 'Bad', code: 'A1' },
+    })
+    expect(badCode.status).toBe(400)
+
+    const noPerm = await request('POST', '/api/internal/users', managerToken, {
+      username: 'adv_noperm',
+      display_name: 'NoPerm',
+      initial_password: 'password123',
+      role: 'advertiser',
+      has_all_product_access: false,
+      product_codes: ['KM'],
+      new_advertiser: { name: 'NoPerm', code: '19' },
+    })
+    expect(noPerm.status).toBe(403)
+  })
+})

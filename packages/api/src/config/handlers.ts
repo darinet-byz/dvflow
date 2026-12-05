@@ -84,6 +84,31 @@ export async function createConfig(context: RouteContext): Promise<Response> {
   return ok({ resource: resource.urlName, item: created }, { status: 201 })
 }
 
+/**
+ * A104: helper terpusat pembuatan master pengiklan (`advertisers`) agar form
+ * inline di Tambah Tim memakai validasi kode 2 digit & anti-ambiguitas yang
+ * persis sama dengan `POST /api/config/advertisers`.
+ */
+export async function createAdvertiserMaster(
+  db: Db,
+  rawBody: Record<string, unknown>,
+): Promise<{ id: string; name: string; code: string; salutation?: string | null; active: boolean }> {
+  const resource = findConfigResource('advertisers')
+  if (resource === null) throw new ApiFailure('RESOURCE_NOT_FOUND', 'resource=advertisers')
+
+  const values = validateConfigBody(resource, rawBody, { partial: false })
+  await assertIdentityAvailable(db, resource, { ignoringId: null, incoming: values })
+  if (resource.participatesInCodeCombinations) {
+    await assertCombinationsRemainUnambiguous(db, resource, { replacingCode: null, incoming: values })
+  }
+
+  return db.insertRow<{ id: string; name: string; code: string; salutation?: string | null; active: boolean }>(
+    resource.table,
+    values,
+    resource.columns.join(','),
+  )
+}
+
 export async function updateConfig(context: RouteContext): Promise<Response> {
   const resource = requireResource(context)
   const actor = await requirePermission(context, resource.urlName === 'payment-fee-rules' ? 'config.tax' : 'config.produk')

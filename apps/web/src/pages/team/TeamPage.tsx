@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { isMasterAdminRole, type AppRole } from '@dvflow/shared'
 import { ApiError } from '../../lib/api'
 import { authorizedRequest } from '../../lib/session'
-import { ROLE_LABELS, hasAllProductAccess } from '../../lib/roles'
-import { fetchAdvertiserChoices, fetchConfigLists } from '../../lib/queries'
+import { ROLE_LABELS, hasAllProductAccess, hasPermission } from '../../lib/roles'
+import { fetchAdvertiserChoices, fetchConfigLists, invalidateConfigCaches } from '../../lib/queries'
 import { useAsyncData } from '../../lib/useAsyncData'
 import { useSession } from '../../lib/useSession'
 import { PageHeader } from '../../layout/PageHeader'
@@ -15,6 +15,9 @@ import { ErrorState, SkeletonRows } from '../../ui/Feedback'
 import { Modal } from '../../ui/Overlay'
 import { DataTable, TableCell, TableRow } from '../../ui/Table'
 import { useToast } from '../../ui/Toast'
+import { ConfigSection } from '../config/ConfigSection'
+import { ADVERTISER_SPEC } from '../config/specs'
+import { TeamAdvertiserFields, type AdvertiserCreateMode } from './TeamAdvertiserFields'
 
 type Member = {
   id: string
@@ -70,12 +73,24 @@ export function TeamPage() {
   const profile = session.profile
   const master = isMasterAdminRole(profile?.role ?? '')
   const canAssignAllProducts = hasAllProductAccess(profile)
+  const canManageTeam = hasPermission(profile, 'team.manage')
+  const canManageAdvertisers = hasPermission(profile, 'config.produk') && hasAllProductAccess(profile)
+  const [activeTab, setActiveTab] = useState<'anggota' | 'pengiklan'>(() => {
+    const requested = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null
+    if (requested === 'pengiklan' && canManageAdvertisers) return 'pengiklan'
+    if (canManageTeam) return 'anggota'
+    return 'pengiklan'
+  })
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<AppRole>('member')
   const [hasAllProducts, setHasAllProducts] = useState(canAssignAllProducts)
   const [selectedProductCodes, setSelectedProductCodes] = useState<string[]>([])
+  const [advertiserMode, setAdvertiserMode] = useState<AdvertiserCreateMode>(() => (canManageAdvertisers ? 'new' : 'existing'))
   const [advertiserId, setAdvertiserId] = useState('')
+  const [newAdvertiserName, setNewAdvertiserName] = useState('')
+  const [newAdvertiserCode, setNewAdvertiserCode] = useState('')
+  const [newAdvertiserSalutation, setNewAdvertiserSalutation] = useState('')
 
   const [search, setSearch] = useState('')
   const [busy, setBusy] = useState(false)
@@ -96,18 +111,18 @@ export function TeamPage() {
 
   const toast = useToast()
   const { data, loading, error, reload } = useAsyncData(
-    () => authorizedRequest<{ users: Member[] }>('/api/internal/users'),
-    [],
+    () => (canManageTeam ? authorizedRequest<{ users: Member[] }>('/api/internal/users') : Promise.resolve({ users: [] as Member[] })),
+    [canManageTeam],
   )
 
   const { data: configLists } = useAsyncData(() => fetchConfigLists(), [])
   // Role kustom dari Konfigurasi Role juga harus dapat dipilih (bukan hanya daftar tetap).
   const { data: roleList } = useAsyncData(
-    () => authorizedRequest<{ roles: { id: string; name: string }[] }>('/api/roles'),
-    [],
+    () => (canManageTeam ? authorizedRequest<{ roles: { id: string; name: string }[] }>('/api/roles') : Promise.resolve({ roles: [] })),
+    [canManageTeam],
   )
   const productOptions = configLists?.products ?? []
-  const { data: advertiserChoices } = useAsyncData(fetchAdvertiserChoices, [])
+  const { data: advertiserChoices, reload: reloadAdvertisers } = useAsyncData(fetchAdvertiserChoices, [])
   const advertiserOptions = (current: string) => [
     { value: '', label: 'Pilih pengiklan' },
     ...(advertiserChoices ?? [])
@@ -155,7 +170,17 @@ export function TeamPage() {
       setFailure('Pilih minimal satu produk jika akses produk dibatasi.')
       return
     }
-    if (role === ADVERTISER_ROLE && !advertiserId) {
+    const creatingNewAdvertiser = role === ADVERTISER_ROLE && canManageAdvertisers && advertiserMode === 'new'
+    if (role === ADVERTISER_ROLE && creatingNewAdvertiser) {
+      if (!newAdvertiserName.trim()) {
+        setFailure('Nama pengiklan wajib diisi.')
+        return
+      }
+      if (!/^\d{2}$/.test(newAdvertiserCode.trim())) {
+        setFailure('Kode pengiklan wajib tepat 2 digit angka (mis. 01, 12).')
+        return
+      }
+    } else if (role === ADVERTISER_ROLE && !advertiserId) {
       setFailure('Pilih pengiklan untuk role Advertiser.')
       return
     }
@@ -164,11 +189,21 @@ export function TeamPage() {
     try {
       const body: Record<string, unknown> = {
         username: username.trim(),
-        display_name: username.trim(),
+        display_name: creatingNewAdvertiser ? newAdvertiserName.trim() : username.trim(),
         initial_password: password,
         role,
       }
-      if (role === ADVERTISER_ROLE) body.advertiser_id = advertiserId
+      if (role === ADVERTISER_ROLE) {
+        if (creatingNewAdvertiser) {
+          body.new_advertiser = {
+            name: newAdvertiserName.trim(),
+            code: newAdvertiserCode.trim(),
+            ...(newAdvertiserSalutation.trim() ? { salutation: newAdvertiserSalutation.trim() } : {}),
+          }
+        } else {
+          body.advertiser_id = advertiserId
+        }
+      }
       if (!effectiveAllProducts) {
         body.has_all_product_access = false
         body.product_codes = selectedProductCodes
@@ -183,8 +218,15 @@ export function TeamPage() {
       setHasAllProducts(canAssignAllProducts)
       setSelectedProductCodes([])
       setAdvertiserId('')
+      setNewAdvertiserName('')
+      setNewAdvertiserCode('')
+      setNewAdvertiserSalutation('')
+      if (creatingNewAdvertiser) {
+        invalidateConfigCaches()
+        reloadAdvertisers()
+      }
       reload()
-      toast.show('Member berhasil ditambahkan.', 'success')
+      toast.show(creatingNewAdvertiser ? 'Member & pengiklan baru berhasil ditambahkan.' : 'Member berhasil ditambahkan.', 'success')
     } catch (e) {
       if (e instanceof ApiError && e.code === 'USERNAME_TAKEN') {
         setUsernameError('Username sudah dipakai.')
@@ -296,12 +338,55 @@ export function TeamPage() {
         .filter(([value]) => master || !['developer', 'owner', 'manajer', 'admin'].includes(value))
         .map(([value, label]) => ({ value, label }))
 
+  const resolvedTab: 'anggota' | 'pengiklan' =
+    activeTab === 'pengiklan' && canManageAdvertisers
+      ? 'pengiklan'
+      : canManageTeam
+        ? 'anggota'
+        : 'pengiklan'
+
   return (
     <>
       <PageHeader
-        title="Add Team"
+        title="Tim"
+        description={
+          resolvedTab === 'pengiklan'
+            ? 'Kelola kode 2 digit dan sapaan WhatsApp pengiklan (termasuk pengiklan tanpa akun login).'
+            : 'Kelola akun login tim dan akses produk. Untuk pengiklan baru, kode pengiklan dapat dibuat langsung saat menambah anggota.'
+        }
       />
-      <Card>
+      {canManageTeam && canManageAdvertisers ? (
+        <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Menu Tim">
+          <Button
+            role="tab"
+            aria-selected={resolvedTab === 'anggota'}
+            variant={resolvedTab === 'anggota' ? 'primary' : 'secondary'}
+            onClick={() => setActiveTab('anggota')}
+          >
+            Anggota Tim
+          </Button>
+          <Button
+            role="tab"
+            aria-selected={resolvedTab === 'pengiklan'}
+            variant={resolvedTab === 'pengiklan' ? 'primary' : 'secondary'}
+            onClick={() => setActiveTab('pengiklan')}
+          >
+            Daftar Pengiklan
+          </Button>
+        </div>
+      ) : null}
+
+      {resolvedTab === 'pengiklan' ? (
+        <ConfigSection
+          spec={ADVERTISER_SPEC}
+          onChanged={() => {
+            invalidateConfigCaches()
+            reloadAdvertisers()
+          }}
+        />
+      ) : (
+        <>
+          <Card>
         <form
           className="flex flex-col gap-3"
           onSubmit={(e) => {
@@ -352,16 +437,21 @@ export function TeamPage() {
           </div>
 
           {role === ADVERTISER_ROLE ? (
-            <div className="max-w-sm">
-              <Select
-                id="team-advertiser"
-                label="Pengiklan (hanya order kode ini yang terlihat)"
-                value={advertiserId}
-                onChange={setAdvertiserId}
-                disabled={busy}
-                options={advertiserOptions(advertiserId)}
-              />
-            </div>
+            <TeamAdvertiserFields
+              canCreateAdvertiser={canManageAdvertisers}
+              mode={advertiserMode}
+              onModeChange={setAdvertiserMode}
+              advertiserId={advertiserId}
+              onAdvertiserIdChange={setAdvertiserId}
+              advertiserOptions={advertiserOptions(advertiserId)}
+              newName={newAdvertiserName}
+              onNewNameChange={setNewAdvertiserName}
+              newCode={newAdvertiserCode}
+              onNewCodeChange={setNewAdvertiserCode}
+              newSalutation={newAdvertiserSalutation}
+              onNewSalutationChange={setNewAdvertiserSalutation}
+              busy={busy}
+            />
           ) : null}
 
           <div className="rounded-lg border border-line bg-page p-3 flex flex-col gap-2">
@@ -672,6 +762,8 @@ export function TeamPage() {
           data historis (report/order/presensi) dan tidak dapat dihapus. Nonaktifkan saja agar data tetap utuh.
         </p>
       </Modal>
+        </>
+      )}
     </>
   )
 }

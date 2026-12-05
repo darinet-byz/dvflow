@@ -17,6 +17,7 @@ import { ErrorState, SkeletonRows } from '../../ui/Feedback'
 import { Modal } from '../../ui/Overlay'
 import { DataTable, TableRow, TableCell } from '../../ui/Table'
 import { useToast } from '../../ui/Toast'
+import { formatUnmappedSyncFeedback, syncUnmappedOrdersRequest } from '../../lib/unmapped-sync'
 
 const columns = [
   { key: 'select', header: '' },
@@ -40,6 +41,7 @@ export function OrderUnmappedPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [modalOpen, setModalOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [syncing, setSyncing] = useState(false)
 
   // Field input remap
   const [targetMode, setTargetMode] = useState<'builder' | 'alias'>('builder')
@@ -182,6 +184,24 @@ export function OrderUnmappedPage() {
     }
   }
 
+  async function handleSyncUnmapped() {
+    if (syncing || busy) return
+    setSyncing(true)
+    try {
+      const result = await syncUnmappedOrdersRequest()
+      const feedback = formatUnmappedSyncFeedback(result)
+      toast.show(feedback.message, feedback.tone)
+      if (result.updated_count > 0) {
+        setSelectedIds(new Set())
+        reload()
+      }
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Gagal menyinkronkan order unmapped.', 'danger')
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -201,21 +221,26 @@ export function OrderUnmappedPage() {
               />
             </div>
 
-            {selectedIds.size > 0 ? (
-              <div className="flex items-center gap-3">
-                <span className="text-[13px] font-medium text-primary">
-                  {selectedIds.size} order terpilih
-                </span>
-                <Button variant="primary" onClick={openRemapModal}>
-                  🔗 Petakan Terpilih ({selectedIds.size})
-                </Button>
-                {canDelete ? (
-                  <Button variant="danger" onClick={() => setDeleteOpen(true)}>
-                    Hapus ({selectedIds.size})
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" loading={syncing} disabled={busy} onClick={() => void handleSyncUnmapped()}>
+                Sinkronisasikan Order
+              </Button>
+              {selectedIds.size > 0 ? (
+                <>
+                  <span className="text-[13px] font-medium text-primary">
+                    {selectedIds.size} order terpilih
+                  </span>
+                  <Button variant="primary" disabled={syncing} onClick={openRemapModal}>
+                    🔗 Petakan Terpilih ({selectedIds.size})
                   </Button>
-                ) : null}
-              </div>
-            ) : null}
+                  {canDelete ? (
+                    <Button variant="danger" disabled={syncing} onClick={() => setDeleteOpen(true)}>
+                      Hapus ({selectedIds.size})
+                    </Button>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
           </div>
 
           {error ? <ErrorState message={error} action={<Button onClick={reload}>Coba lagi</Button>} /> : null}

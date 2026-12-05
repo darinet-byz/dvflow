@@ -221,3 +221,135 @@ export async function deleteUnmappedOrders(context: RouteContext): Promise<Respo
   )
   return ok(result)
 }
+
+const SYNC_BATCH_LIMIT = 1000
+const SYNC_RPC_CHUNK = 500
+
+type UnmappedCandidateRow = {
+  order_id: string
+  product_raw: string | null
+}
+
+/**
+ * POST /api/orders/unmapped/sync
+ * A104: sinkronisasi manual (on-demand) order yang masih `invalid` terhadap Daftar Alias Produk
+ * sekaligus parser resmi 3 format (mengakomodasi konfigurasi master baru).
+ *
+ * Hanya menyentuh order `product_parse_status = 'invalid'` dalam jendela 90 hari lewat RPC
+ * `batch_remap_orders` (`p_save_alias = false`), sehingga tidak pernah mengubah order yang sudah
+ * valid/check-in dan tidak menciptakan alias sampah saat cocok langsung lewat parser.
+ */
+export async function syncUnmappedOrders(context: RouteContext): Promise<Response> {
+  const actor = await requirePermission(context, 'operasional.order_unmapped')
+  const access = await productAccess(context, actor)
+  if (!access.all || access.advertiserCode !== null) throw new ApiFailure('FORBIDDEN')
+
+  const cutoffDate = new Date(context.now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString()
+  const [unmappedRows, aliasRows, config] = await Promise.all([
+    context.db.selectRows<UnmappedCandidateRow>(
+      'orders',
+      {
+        product_parse_status: 'eq.invalid',
+        created_at: `gte.${cutoffDate}`,
+        order: 'created_at.desc',
+        limit: String(SYNC_BATCH_LIMIT + 1),
+      },
+      'order_id,product_raw',
+    ),
+    context.db.selectRows<Pick<ProductAliasItem, 'alias_name_normalized' | 'canonical_target'>>(
+      'product_aliases',
+      {},
+      'alias_name_normalized,canonical_target',
+    ),
+    loadProductConfig(context.db),
+  ])
+
+  const hasMore = unmappedRows.length > SYNC_BATCH_LIMIT
+  const batch = unmappedRows.slice(0, SYNC_BATCH_LIMIT)
+  const aliasMap = new Map<string, string>()
+  for (const row of aliasRows) {
+    if (row.alias_name_normalized && row.canonical_target) {
+      aliasMap.set(row.alias_name_normalized.trim().toLowerCase(), row.canonical_target.trim())
+    }
+  }
+
+  type RemapGroup = {
+    canonicalTarget: string
+    parsed: {
+      product_parse_status: 'valid'
+      product_code: string | null
+      product_name: string | null
+      advertiser_code: string | null
+      advertiser_name: string | null
+      event_type: string | null
+      batch: string | null
+      session: string | null
+      city: string | null
+    }
+    orderIds: string[]
+  }
+
+  const groups = new Map<string, RemapGroup>()
+  let matchedByAlias = 0
+  let matchedByParser = 0
+
+  for (const row of batch) {
+    const raw = (row.product_raw ?? '').trim()
+    if (raw === '') continue
+    const aliasTarget = aliasMap.get(raw.toLowerCase()) ?? null
+    const target = aliasTarget ?? raw
+    const parse = parseProductRaw(target, config)
+    if (parse.product_parse_status !== 'valid') continue
+
+    if (aliasTarget !== null) matchedByAlias += 1
+    else matchedByParser += 1
+
+    const existing = groups.get(target)
+    if (existing) {
+      existing.orderIds.push(row.order_id)
+    } else {
+      groups.set(target, {
+        canonicalTarget: target,
+        parsed: {
+          product_parse_status: 'valid',
+          product_code: parse.product_code,
+          product_name: parse.product_name,
+          advertiser_code: parse.advertiser_code,
+          advertiser_name: parse.advertiser_name,
+          event_type: parse.event_type,
+          batch: parse.batch,
+          session: parse.session,
+          city: parse.city,
+        },
+        orderIds: [row.order_id],
+      })
+    }
+  }
+
+  let updatedCount = 0
+  for (const group of groups.values()) {
+    for (let index = 0; index < group.orderIds.length; index += SYNC_RPC_CHUNK) {
+      const chunk = group.orderIds.slice(index, index + SYNC_RPC_CHUNK)
+      const result = await context.db.rpc<{ updated_count?: number }>('batch_remap_orders', {
+        p_order_ids: chunk,
+        p_canonical_target: group.canonicalTarget,
+        p_parsed: group.parsed,
+        p_save_alias: false,
+        p_alias_name: null,
+        p_actor_id: actor.id,
+      })
+      updatedCount += Number(result?.updated_count ?? 0)
+    }
+  }
+
+  const matched = matchedByAlias + matchedByParser
+  return ok({
+    scanned: batch.length,
+    matched,
+    matched_by_alias: matchedByAlias,
+    matched_by_parser: matchedByParser,
+    updated_count: updatedCount,
+    remaining_unmatched: batch.length - matched,
+    has_more: hasMore,
+  })
+}

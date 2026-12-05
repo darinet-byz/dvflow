@@ -1,8 +1,9 @@
-import { hasPermission } from '../../lib/roles'
+import { hasAllProductAccess, hasPermission } from '../../lib/roles'
 import { useSession } from '../../lib/useSession'
 import { useState } from 'react'
 import { type ProductAliasItem, validateProductNameInput } from '@dvflow/shared'
 import { authorizedRequest } from '../../lib/session'
+import { formatUnmappedSyncFeedback, syncUnmappedOrdersRequest } from '../../lib/unmapped-sync'
 import { useAsyncData } from '../../lib/useAsyncData'
 import { useConfigLists } from '../../lib/useConfigLists'
 import { Button } from '../../ui/Button'
@@ -25,7 +26,9 @@ export function ProductAliasSection({ configVersion = 0 }: { configVersion?: num
   const [search, setSearch] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [syncing, setSyncing] = useState(false)
   const [deleting, setDeleting] = useState<ProductAliasItem | null>(null)
+  const canSyncUnmapped = hasPermission(profile, 'operasional.order_unmapped') && hasAllProductAccess(profile)
 
   // Form input tambah alias
   const [aliasName, setAliasName] = useState('')
@@ -113,6 +116,20 @@ export function ProductAliasSection({ configVersion = 0 }: { configVersion?: num
     }
   }
 
+  async function handleSyncUnmapped() {
+    if (syncing || busy) return
+    setSyncing(true)
+    try {
+      const result = await syncUnmappedOrdersRequest()
+      const feedback = formatUnmappedSyncFeedback(result)
+      toast.show(feedback.message, feedback.tone)
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Gagal menyinkronkan order unmapped.', 'danger')
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   return (
     <Card>
       <div className="flex flex-col gap-4">
@@ -120,12 +137,19 @@ export function ProductAliasSection({ configVersion = 0 }: { configVersion?: num
           <div>
             <h2 className="text-[16px] font-bold text-ink">Daftar Alias Produk</h2>
             <p className="text-[12px] text-ink-muted">
-              Peta nama produk checkout OrderOnline ke format resmi DVFLOW. Order baru dengan nama alias ini otomatis tervalidasi.
+              Peta nama produk checkout OrderOnline ke format resmi DVFLOW. Order baru otomatis tervalidasi; klik Sinkronisasikan Order untuk memetakan order unmapped lama.
             </p>
           </div>
-          <Button variant="primary" onClick={() => setModalOpen(true)}>
-            + Tambah Alias Baru
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {canSyncUnmapped ? (
+              <Button variant="secondary" loading={syncing} disabled={busy} onClick={() => void handleSyncUnmapped()}>
+                Sinkronisasikan Order
+              </Button>
+            ) : null}
+            <Button variant="primary" disabled={syncing} onClick={() => setModalOpen(true)}>
+              + Tambah Alias Baru
+            </Button>
+          </div>
         </div>
 
         <SearchInput

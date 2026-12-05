@@ -81,7 +81,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'Tim & Integrasi',
     collapsible: true,
     items: [
-      { label: 'Tim', path: '/add-team', icon: 'users', keywords: ['add team', 'tim', 'anggota', 'user', 'akun'] },
+      { label: 'Tim', path: '/add-team', icon: 'users', keywords: ['add team', 'tim', 'anggota', 'user', 'akun', 'pengiklan', 'advertiser', 'kode pengiklan'] },
       { label: 'Konfigurasi Role', path: '/konfigurasi-role', icon: 'shield', keywords: ['role', 'hak akses', 'permission'] },
       { label: 'API & Webhook', path: '/integrasi', icon: 'plug', keywords: ['api', 'webhook', 'integrasi', 'orderonline'] },
       // Fitur 3.0 + A102: pengingat laporan iklan lewat grup WhatsApp (Fonnte) & WA Admin Citta AI.

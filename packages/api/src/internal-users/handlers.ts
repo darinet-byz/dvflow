@@ -2,7 +2,8 @@ import { APP_ROLES, isMasterAdminRole, normalizeCode, type AppRole } from '@dvfl
 import { DbError } from '../db/types'
 import { ApiFailure } from '../http/errors'
 import { ok, readJsonObject, readString } from '../http/response'
-import { allowsProduct, productAccess, requirePermission } from '../permissions'
+import { allowsProduct, assertProductAccess, productAccess, requirePermission } from '../permissions'
+import { createAdvertiserMaster } from '../config/handlers'
 import type { RouteContext } from '../router'
 import { requireActiveUser, USER_COLUMNS, type UserRow } from '../users'
 import { AVATAR_EMOJI_MAX_LENGTH, DISPLAY_NAME_MAX_LENGTH, USERNAME_MAX_LENGTH } from '../users'
@@ -186,7 +187,37 @@ export async function createUser(context: RouteContext): Promise<Response> {
     assertCanAssignProducts(await productAccess(context, actor), hasAllProductAccess, productCodes)
   }
 
-  const advertiserId = await resolveAdvertiserId(context, trimmedRole, body)
+  const rawNewAdvertiser =
+    trimmedRole === ADVERTISER_ROLE &&
+    body['new_advertiser'] !== null &&
+    typeof body['new_advertiser'] === 'object' &&
+    !Array.isArray(body['new_advertiser'])
+      ? (body['new_advertiser'] as Record<string, unknown>)
+      : null
+
+  let advertiserId: string | null = null
+  let createdAdvertiser: { id: string; name: string; code: string; salutation?: string | null; active: boolean } | null = null
+
+  if (rawNewAdvertiser !== null) {
+    if (readString(body, 'advertiser_id')?.trim()) {
+      throw new ApiFailure('INVALID_ARGUMENT', undefined, 'Pilih salah satu: pengiklan eksisting atau buat pengiklan baru.')
+    }
+    if (initialPassword.length < 8) {
+      throw new ApiFailure('WEAK_PASSWORD')
+    }
+    await requirePermission(context, 'config.produk')
+    assertProductAccess(await productAccess(context, actor), '*')
+
+    const existingUsers = await context.db.selectRows<{ username: string }>('users', {}, 'username')
+    if (existingUsers.some((row) => row.username.trim().toLowerCase() === trimmedUsername.toLowerCase())) {
+      throw new ApiFailure('USERNAME_TAKEN')
+    }
+
+    createdAdvertiser = await createAdvertiserMaster(context.db, rawNewAdvertiser)
+    advertiserId = createdAdvertiser.id
+  } else {
+    advertiserId = await resolveAdvertiserId(context, trimmedRole, body)
+  }
 
   let created: CreatedUser
   try {
@@ -203,6 +234,14 @@ export async function createUser(context: RouteContext): Promise<Response> {
       p_advertiser_id: advertiserId,
     })
   } catch (error) {
+    // A104: batalkan pengiklan yang baru dibuat bila pembuatan akun login gagal (tanpa data yatim).
+    if (createdAdvertiser !== null) {
+      try {
+        await context.db.deleteRows('advertisers', { id: `eq.${createdAdvertiser.id}` })
+      } catch {
+        // Kegagalan cleanup tidak boleh menutupi error utama.
+      }
+    }
     // Race dua request dengan username sama: unique constraint tetap menang.
     if (error instanceof DbError && error.sqlState === '23505') {
       throw new ApiFailure('USERNAME_TAKEN')
@@ -217,6 +256,7 @@ export async function createUser(context: RouteContext): Promise<Response> {
         has_all_product_access: hasAllProductAccess,
         allowed_product_codes: hasAllProductAccess ? [] : productCodes,
       },
+      ...(createdAdvertiser === null ? {} : { advertiser: createdAdvertiser }),
     },
     { status: 201 },
   )

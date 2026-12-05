@@ -362,23 +362,24 @@ describe('Scan QR (PRD §95–§99, 01 §14)', () => {
   })
 })
 
-describe('Konfigurasi Produk (PRD §57–§63, §162)', () => {
-  it('memisahkan empat sumber daya, masing-masing dengan aksi Tambah sendiri', async () => {
+describe('Konfigurasi Produk (PRD §57–§63, §162, A104)', () => {
+  it('memisahkan tiga sumber daya produk/acara (Pengiklan dipindah ke menu Tim), masing-masing dengan aksi Tambah sendiri', async () => {
     renderPage(<KonfigurasiProdukPage />)
 
-    for (const title of ['Produk', 'Pengiklan', 'Type', 'Sesi']) {
+    for (const title of ['Produk', 'Type', 'Sesi']) {
       expect(await screen.findByText(title)).toBeDefined()
     }
+    expect(screen.queryByRole('heading', { name: 'Pengiklan' })).toBeNull()
 
     // Satu "+ Tambah" per bagian — bukan satu form panjang untuk semuanya.
-    expect(await screen.findAllByRole('button', { name: '+ Tambah' })).toHaveLength(4)
+    expect(await screen.findAllByRole('button', { name: '+ Tambah' })).toHaveLength(3)
   })
 
   it('setiap tabel punya kolom Status, dan aksinya Edit + Nonaktifkan', async () => {
     renderPage(<KonfigurasiProdukPage />)
 
     const tables = await screen.findAllByRole('table')
-    expect(tables.length).toBe(4)
+    expect(tables.length).toBe(3)
 
     const headers = within(tables[0] as HTMLElement)
       .getAllByRole('columnheader')

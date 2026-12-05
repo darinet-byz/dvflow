@@ -67,6 +67,7 @@ export function canAccessPath(user: ProfileOrRole, path: string): boolean {
   if (path === '/konfigurasi-role') return false
   if (path === '/order-unmapped' && (typeof user === 'string' || !hasAllProductAccess(user))) return false
   if (path === '/konfigurasi-produk') return !!permissions?.some((p) => p === 'config.produk' || p === 'config.alias_produk')
+  if (path === '/add-team') return !!permissions?.includes('team.manage') || (!!permissions?.includes('config.produk') && typeof user === 'object' && hasAllProductAccess(user))
   if (path === '/status') return !!permissions?.some((p) => p === 'operasional.product_status' || p === 'operasional.advertiser_status')
   if (path === '/akses-peserta') return !!permissions?.some((p) => p === 'config.zoom' || p === 'config.tiket')
   const required = PATH_PERMISSION_MAP[path]

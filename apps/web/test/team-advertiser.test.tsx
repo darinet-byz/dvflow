@@ -52,9 +52,11 @@ describe('Add Team: role Advertiser', () => {
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'iklanbaru' } })
     fireEvent.change(screen.getByLabelText('Password awal'), { target: { value: 'password123' } })
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'pimpro' } })
-    expect(screen.queryByLabelText(/Pengiklan \(hanya order/)).toBeNull()
+    expect(screen.queryByLabelText('Pengiklan eksisting')).toBeNull()
+    expect(screen.queryByLabelText('Nama pengiklan')).toBeNull()
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'advertiser' } })
-    const select = screen.getByLabelText(/Pengiklan \(hanya order/) as HTMLSelectElement
+    fireEvent.click(screen.getByLabelText('Pilih pengiklan eksisting'))
+    const select = screen.getByLabelText('Pengiklan eksisting') as HTMLSelectElement
     // Pengiklan nonaktif tidak bisa dipilih untuk akun baru.
     expect(Array.from(select.options).map((o) => o.text)).toEqual(['Pilih pengiklan', '01 — Zul'])
     fireEvent.click(screen.getByRole('button', { name: 'Tambah member' }))

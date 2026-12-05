@@ -2610,3 +2610,25 @@ Pengguna meminta perapihan pengelompokan menu sidebar yang sebelumnya tumpang ti
 - Product Scope OTS & Scanner (Opsi X): `apps/web/src/lib/product-scope.ts`, `apps/web/src/pages/scanner/OtsDrawer.tsx`, `apps/web/src/pages/ots/OtsReportPanel.tsx`, `apps/web/src/pages/scanner/ScanQrPage.tsx`, `apps/web/src/pages/scanner/scan-feedback.ts`, `packages/api/src/http/errors.ts`, `packages/api/src/scanner/handlers.ts`, `packages/api/src/participant/handlers.ts`.
 - Tes: `apps/web/test/nav-hub-ots-scope.test.tsx` (baru), update `navigation.test.ts`, `sidebar-accordion.test.tsx`, `global-search.test.tsx`, `dashboard-finance.test.tsx`, `product-scope.test.tsx`, `team-zoom.test.tsx`, dan `packages/api/test/scanner.test.ts`.
 
+## A104 - Sinkronisasi Manual Order Unmapped & Penggabungan Daftar Pengiklan ke Menu Tim (5 Desember 2026)
+
+Pengguna melaporkan dua kendala operasional: (1) setelah menambah alias baru di **Daftar Alias Produk** (atau melengkapi kode master), order lama di **Order Unmapped** tidak ikut dipetakan tanpa centang manual per halaman — diperlukan 1 tombol manual (*on-demand*, tanpa polling berkala); (2) kartu **Daftar Pengiklan** masih berada di **Konfigurasi Produk** sehingga onboarding pengiklan baru memaksa admin berpindah-pindah 2 halaman (`Konfigurasi Produk` → `Tim`).
+
+### Keputusan
+
+- **Sinkronisasi Manual Order Unmapped (`POST /api/orders/unmapped/sync`):**
+  - Ditambahkan tombol **"Sinkronisasikan Order"** di halaman **Order Unmapped** (`/order-unmapped`) dan tombol sekunder pada kartu **Daftar Alias Produk** (`Konfigurasi Produk`, tampil bila user memiliki izin `operasional.order_unmapped` + akses semua produk).
+  - Sekali klik memindai maks 1.000 order `product_parse_status = 'invalid'` dalam jendela 90 hari, mencocokkan terhadap seluruh **Daftar Alias Produk** sekaligus **Parser Resmi 3 Format** (memakai seluruh master termasuk nonaktif, `K8`), lalu memetakan order yang cocok melalui RPC eksisting `batch_remap_orders` (`p_save_alias = false`) tanpa menyentuh order yang sudah valid/check-in dan tanpa membuat alias sampah saat cocok langsung lewat parser.
+- **Pemindahan Daftar Pengiklan ke Menu `Tim` + Buat Pengiklan Inline 1 Langkah (Opsi 1):**
+  - Kartu **Pengiklan** (`ADVERTISER_SPEC`) dihapus dari **Konfigurasi Produk** (`/konfigurasi-produk`) sehingga halaman tersebut fokus pada **Produk**, **Type**, **Sesi**, dan **Daftar Alias Produk**.
+  - Halaman **Tim** (`/add-team`) memiliki 2 tab: **Anggota Tim** (`team.manage`) dan **Daftar Pengiklan** (`config.produk` + akses semua produk).
+  - Saat memilih role `Advertiser` pada form tambah anggota tim, user berizin `config.produk` + akses semua produk dapat memilih **"Buat pengiklan baru"** (Nama, Kode 2 digit, Sapaan WA opsional) untuk membuat data `advertisers` + akun `users` sekaligus dalam 1 klik (`POST /api/internal/users` dengan `new_advertiser`, memakai validator kode 2 digit & anti-ambiguitas yang sama dengan `/api/config/advertisers`, plus *compensating delete* bila pembuatan akun gagal) atau **"Pilih pengiklan eksisting"**.
+- Tanpa migrasi database (`schema_version` tetap **96**).
+
+### Implementasi
+
+- API: `syncUnmappedOrders` di `packages/api/src/aliases/handlers.ts` + rute `POST /api/orders/unmapped/sync` di `packages/api/src/routes.ts`; ekspor `createAdvertiserMaster` di `packages/api/src/config/handlers.ts`; dukungan `new_advertiser` + rollback aman di `packages/api/src/internal-users/handlers.ts`.
+- Web: `apps/web/src/lib/unmapped-sync.ts` (baru), update `OrderUnmappedPage.tsx` & `ProductAliasSection.tsx`; `apps/web/src/pages/team/TeamAdvertiserFields.tsx` (baru), update `TeamPage.tsx`, `KonfigurasiProdukPage.tsx`, `apps/web/src/lib/roles.ts`, & `apps/web/src/layout/navigation.ts`.
+- Tes: perluasan `packages/api/test/aliases-and-multiconnection.test.ts`, `packages/api/test/team-manage.test.ts`, `apps/web/test/order-unmapped.test.tsx`, `apps/web/test/team-manage.test.tsx`, serta penyesuaian `apps/web/test/render-p9.test.tsx`.
+
+

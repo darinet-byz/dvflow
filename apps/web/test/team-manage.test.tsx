@@ -134,3 +134,34 @@ describe('Add Team: kebijakan hapus', () => {
     )).toBe(true))
   })
 })
+
+describe('A104: Tim — Tab Daftar Pengiklan & buat pengiklan inline 1 langkah', () => {
+  it('developer melihat tab Anggota Tim & Daftar Pengiklan dan dapat membuat pengiklan baru inline saat tambah Advertiser', async () => {
+    state.profile = developer
+    render(<TeamPage />)
+    await screen.findByText('member1')
+
+    expect(screen.getByRole('tab', { name: 'Anggota Tim' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Daftar Pengiklan' })).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'rina_adv' } })
+    fireEvent.change(screen.getByLabelText('Password awal'), { target: { value: 'password123' } })
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'advertiser' } })
+
+    fireEvent.change(screen.getByLabelText('Nama pengiklan'), { target: { value: 'Rina' } })
+    fireEvent.change(screen.getByLabelText('Kode pengiklan (2 digit)'), { target: { value: '12' } })
+    fireEvent.change(screen.getByLabelText('Sapaan WA (opsional)'), { target: { value: 'Mbak' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah member' }))
+
+    await waitFor(() =>
+      expect(
+        state.calls.some(
+          (call) =>
+            call.path === '/api/internal/users' &&
+            call.method === 'POST' &&
+            (call.body as { new_advertiser?: { name: string; code: string; salutation?: string } } | undefined)?.new_advertiser?.code === '12',
+        ),
+      ).toBe(true),
+    )
+  })
+})
