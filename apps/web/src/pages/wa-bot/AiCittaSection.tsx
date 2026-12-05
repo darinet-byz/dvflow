@@ -173,8 +173,8 @@ export function AiCittaSection() {
           <div>
             <h2 className="text-[15px] font-semibold text-ink">Citta AI</h2>
             <p className="mt-0.5 text-[12px] text-ink-soft">
-              Hanya perintah <code>/add</code> dan <code>/delete</code> di grup yang diaktifkan.
-              Pesan lain tidak memanggil AI.
+              Hanya perintah <code>//add</code> dan <code>//delete</code> di grup yang diaktifkan
+              (konfirmasi <code>//ya</code> atau <code>//batal</code>). Pesan lain tidak memanggil AI.
             </p>
           </div>
           <Badge tone={data.settings.enabled ? 'success' : 'neutral'}>
@@ -261,8 +261,8 @@ export function AiCittaSection() {
       <Card>
         <h2 className="mb-1 text-[15px] font-semibold text-ink">Draft terakhir</h2>
         <p className="mb-3 text-[12px] text-ink-soft">
-          Draft menunggu konfirmasi bisa disimpan lewat tombol <strong>Konfirmasi</strong> atau balasan <strong>YA</strong> di grup.
-          Batalkan untuk membuang draft.
+          Draft menunggu konfirmasi bisa disimpan lewat tombol <strong>Konfirmasi</strong> atau balasan <strong>//ya</strong> di grup
+          (<strong>//batal</strong> untuk membatalkan).
         </p>
         <DataTable columns={DRAFT_COLUMNS} maxRows={null}>
           {data.drafts.map((draft) => {
@@ -271,7 +271,7 @@ export function AiCittaSection() {
               <TableRow key={draft.id}>
                 <TableCell>{formatDateTime(draft.created_at)}</TableCell>
                 <TableCell><span className="font-semibold">{draft.code}</span></TableCell>
-                <TableCell>{draft.command === 'add' ? '/add' : '/delete'}</TableCell>
+                <TableCell>{draft.command === 'add' ? '//add' : '//delete'}</TableCell>
                 <TableCell>{draft.product_code}</TableCell>
                 <TableCell>
                   <span className="flex flex-wrap items-center gap-1">
@@ -299,12 +299,12 @@ export function AiCittaSection() {
 
       <Card>
         <h2 className="mb-1 text-[15px] font-semibold text-ink">Audit panggilan AI</h2>
-        <p className="mb-3 text-[12px] text-ink-soft">Hanya perintah /add dan /delete yang muncul di sini.</p>
+        <p className="mb-3 text-[12px] text-ink-soft">Hanya perintah //add dan //delete yang muncul di sini.</p>
         <DataTable columns={RUN_COLUMNS} maxRows={null}>
           {data.runs.map((run) => (
             <TableRow key={run.id}>
               <TableCell>{formatDateTime(run.created_at)}</TableCell>
-              <TableCell>{run.command === 'add' ? '/add' : '/delete'}</TableCell>
+              <TableCell>{run.command === 'add' ? '//add' : '//delete'}</TableCell>
               <TableCell>{run.model ?? '-'}</TableCell>
               <TableCell>
                 {run.input_tokens === null && run.output_tokens === null

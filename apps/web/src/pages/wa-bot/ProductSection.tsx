@@ -254,7 +254,7 @@ export function ProductSection({ overview, reload }: { overview: WaOverview; rel
             <span>
               Aktifkan Citta AI di grup ini
               <span className="mt-0.5 block text-[11px] text-ink-soft">
-                Anggota grup bisa mengirim /add dan /delete untuk menambah atau menghapus jadwal produk ini.
+                Anggota grup bisa mengirim //add dan //delete (konfirmasi //ya atau //batal) untuk menambah atau menghapus jadwal produk ini.
               </span>
             </span>
           </label>

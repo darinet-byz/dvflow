@@ -2564,3 +2564,22 @@ Permintaan pengguna: jalankan P2 sekalian setelah P0/P1 — permintaan lama masi
 - Tes: `async-data-abort.test.tsx` (signal + abort saat deps berubah/unmount), `recent-batches-lazy.test.tsx` (RPC tidak dipanggil saat nonaktif), penyesuaian assertion signal di tes Presensi/Dashboard/Performa/Report Tax.
 - Dry-run produksi dalam transaksi: total 2019 dan 50 baris tetap sama, `has_attendance` ada dan nilainya identik, urutan `order_id` identik; migrasi diterapkan (`schema_version` 95 -> 96).
 - Gate: typecheck PASS; lint PASS; unit **938** (402 api + 180 shared + 3 wa-cron + 353 web); build PASS.
+
+## A102 - Perbaikan WA Citta AI (`inbox:0`) + pola perintah double-slash `//` anti-URL (5 Desember 2026)
+
+Laporan pengguna: Citta AI tidak merespon sama sekali ketika dipanggil dari chat grup WA padahal Fonnte tetap terhubung (reminder harian tetap terkirim), dan sebelumnya balasan konfirmasi `YA` setelah `/add` gagal diproses. Selain itu, pengguna meminta agar kata `"ya"` biasa dan single-slash `/` tidak memicu Citta karena sering muncul di obrolan grup; seluruh perintah Citta dipindahkan ke pola double-slash (`//`) yang aman dari URL (`https://...`).
+
+### Keputusan
+
+- **Akar masalah produksi (`inbox:0`):** Di `public.wa_ai_inbox` produksi tercatat baris `inbox_id = "inbox:0"` (`2026-12-01T02:54:53Z`, `command = "confirm"`) karena Fonnte mengirim `inboxid: 0` saat fitur Inbox device tidak aktif. `dedupeKeyFor` memperlakukan `"0"` sebagai ID valid sehingga `"inbox:0"` memblokir seluruh perintah berikutnya yang datang dengan `inboxid: 0` (termasuk balasan konfirmasi setelah perintah tambah).
+- **Validasi ID & timestamp webhook:** `normalizeWebhookId` menolak nilai kosong, `<= 0` (`0`, `"0"`, negatif), dan sentinel (`null`/`undefined`/`false`/`none`). `normalizeWebhookTimestamp` hanya menerima integer positif (`> 0`). Bila keduanya tidak tersedia, fallback jendela 60 detik menyertakan `draftId` untuk `confirm`/`cancel` agar dua konfirmasi cepat pada draft berbeda dalam menit yang sama tetap diproses sementara retry untuk draft yang sama ditahan.
+- **Pola perintah serba double-slash (`//`) anti-URL:** Seluruh perintah Citta berubah dari `/add`, `/delete`, `YA`, `BATAL` menjadi **`//add`**, **`//delete`**, **`//ya`** (atau **`//ya <nomor>`**, termasuk variasi `*//ya*`, `//ya.`, `//ya!`), dan **`//batal`**. Anchor `^` di awal pesan + pemisah whitespace wajib setelah `//add`/`//delete` mencegah bentrok dengan URL (`https://...`, `http://...`, `//add.example.com/...`) maupun obrolan biasa (`/add`, `ya`, `batal`).
+- **Penegakan gerbang draft pending (`A82`):** Untuk `//ya`/`//batal`, keberadaan draft pending di `ai_drafts` dicek **sebelum** `settings`, `checkRate`, dan `wa_ai_inbox`; bila tidak ada draft pending, webhook langsung mengembalikan `{ ignored: true, reason: 'NO_DRAFT' }` tanpa menulis `wa_ai_inbox` dan tanpa membalas grup.
+- **Ketahanan tambahan:** `resolveGroup` ikut membaca field `group` Fonnte selain `sender`/`member`; perintah `//add`/`//delete` kosong membalas panduan singkat tanpa memanggil LLM; respons webhook menyertakan `reply_sent`.
+- Tanpa migrasi database (`schema_version` tetap **96**); baris lama `inbox:0` tidak lagi dipakai oleh kode baru dan hilang otomatis oleh retensi 30 hari.
+
+### Implementasi
+
+- API: modul baru `packages/api/src/ai/webhook.ts` (`parseFonntePayload`, `normalizeWebhookId`, `normalizeWebhookTimestamp`, `parseAiCommand`, `dedupeKeyFor`); update `packages/api/src/ai/handlers.ts`.
+- Web: sinkronisasi teks panduan & label perintah `//add`, `//delete`, `//ya`, `//batal` di `apps/web/src/pages/wa-bot/AiCittaSection.tsx` & `ProductSection.tsx`.
+- Tes: update & perluasan `packages/api/test/ai-citta.test.ts` (24 kasus) dan `apps/web/test/wa-bot.test.tsx` (10 kasus).

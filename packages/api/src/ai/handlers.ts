@@ -2,7 +2,7 @@ import { AI_CITTA_PERMISSION, CITTA_AI_USER_ID } from '@dvflow/shared'
 import { DbError } from '../db/types'
 import { decrypt, encrypt } from '../integrations/crypto'
 import { ApiFailure } from '../http/errors'
-import { ok, readJsonObject, readScalarString, readString } from '../http/response'
+import { ok, readJsonObject, readString } from '../http/response'
 import { requirePermission } from '../permissions'
 import type { RouteContext } from '../router'
 import { sendWhatsAppMessage } from '../wa-bot/fonnte'
@@ -19,20 +19,19 @@ import {
   todayWib,
   type NormalizedAddItem,
 } from './parser'
+import { dedupeKeyFor, parseAiCommand, parseFonntePayload, type ParsedAiCommand } from './webhook'
 
 /**
- * Citta - DVFLOW AI (A82).
+ * Citta - DVFLOW AI (A82, A86, A102).
  *
- * Hanya `/add` dan `/delete` di grup produk yang memanggil AI. Pesan lain
- * berhenti sebelum menyentuh database. Produk selalu diambil dari
- * `wa_product_groups`, bukan dari teks, sehingga tidak perlu mengenali pengirim.
+ * Hanya `//add` dan `//delete` di grup produk yang memanggil AI. Pesan lain
+ * (termasuk URL `https://...`, single-slash `/add`, dan obrolan biasa)
+ * berhenti sebelum menyentuh database. Konfirmasi wajib memakai `//ya` /
+ * `//batal` dan hanya diproses bila ada draft pending di grup tersebut.
  *
- * Semua penulisan tetap dua langkah: draft preview -> `YA` -> RPC atomik.
+ * Semua penulisan tetap dua langkah: draft preview -> `//ya` -> RPC atomik.
  */
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const ADD_COMMAND = /^\s*\/add\b([\s\S]*)$/i
-const DELETE_COMMAND = /^\s*\/delete\b([\s\S]*)$/i
-const CONFIRM_COMMAND = /^\s*(ya|batal)\b\s*(\d+)?\s*$/i
 const DRAFT_TTL_MS = 60 * 60 * 1000
 const MAX_DRAFTS_PER_DAY = 10
 const MAX_MESSAGES_PER_HOUR = 30
@@ -326,34 +325,43 @@ export async function listAiRuns(context: RouteContext): Promise<Response> {
 /**
  * POST /api/webhooks/fonnte/:webhookSecret
  *
- * Gagal-tertutup: tanpa secret yang cocok, 404. Pesan tanpa `/add`/`/delete`
- * (dan tanpa `YA`/`BATAL` untuk draft yang benar-benar ada) berhenti sebelum
- * database disentuh.
+ * Gagal-tertutup: tanpa secret yang cocok, 404. Pesan tanpa `//add`/`//delete`
+ * (dan tanpa `//ya`/`//batal` untuk draft pending yang benar-benar ada)
+ * berhenti sebelum menyentuh `wa_ai_inbox` atau memanggil AI (A82, A102).
  */
 export async function fonnteWebhook(context: RouteContext): Promise<Response> {
   assertFonnteSecret(context)
 
   const body = await readJsonObject(context.request)
-  const message = (readString(body, 'message') ?? '').trim()
-  const sender = readScalarString(body, 'sender') ?? ''
-  const member = readScalarString(body, 'member') ?? ''
-  const inboxId = readScalarString(body, 'inboxid') ?? readScalarString(body, 'msgid') ?? ''
-  const timestamp = readScalarString(body, 'timestamp') ?? ''
+  const payload = parseFonntePayload(body)
+  const parsedCommand = parseAiCommand(payload.message)
 
-  const addMatch = ADD_COMMAND.exec(message)
-  const deleteMatch = DELETE_COMMAND.exec(message)
-  const confirmMatch = addMatch === null && deleteMatch === null ? CONFIRM_COMMAND.exec(message) : null
-
-  // Gerbang biaya: tanpa perintah, tidak ada query database dan tidak ada AI.
-  if (addMatch === null && deleteMatch === null && confirmMatch === null) {
+  // Gerbang biaya & anti-URL: tanpa perintah double-slash yang sah, berhenti di sini.
+  if (parsedCommand === null) {
     return ok({ ignored: true })
   }
 
-  const group = await resolveGroup(context, sender, member)
+  const group = await resolveGroup(context, payload.group, payload.sender, payload.member)
   if (group === null) return ok({ ignored: true })
   if (group.error !== null) {
     await reply(context, group.target, group.error, null)
     return ok({ ignored: true, reason: 'AMBIGUOUS_GROUP' })
+  }
+
+  // A82/A102: `//ya`/`//batal` hanya diproses bila ada draft pending di grup ini.
+  // Dicek sebelum `settings`, `checkRate`, dan `wa_ai_inbox` agar tidak spam dan
+  // tidak mengotori tabel dedupe.
+  let pendingDraft: DraftRow | null = null
+  if (parsedCommand.kind === 'confirm' || parsedCommand.kind === 'cancel') {
+    const drafts = await context.db.selectRows<DraftRow>(
+      'ai_drafts',
+      { wa_group_id: `eq.${group.group.fonnte_group_id}`, status: 'eq.pending' },
+      DRAFT_COLUMNS,
+    )
+    pendingDraft = drafts[0] ?? null
+    if (pendingDraft === null) {
+      return ok({ ignored: true, reason: 'NO_DRAFT' })
+    }
   }
 
   const settings = await loadSettings(context)
@@ -368,20 +376,22 @@ export async function fonnteWebhook(context: RouteContext): Promise<Response> {
     return ok({ ignored: true, reason: 'NO_TOKEN' })
   }
 
-  const rate = await checkRate(context, group.group.fonnte_group_id, addMatch !== null || deleteMatch !== null)
+  const isCommand = parsedCommand.kind === 'add' || parsedCommand.kind === 'delete'
+  const rate = await checkRate(context, group.group.fonnte_group_id, isCommand)
   if (rate !== null) {
     await reply(context, group.target, rate, null)
     return ok({ ignored: true, reason: 'RATE_LIMIT' })
   }
 
-  const dedupeKey = await dedupeKeyFor(
-    group.group.fonnte_group_id,
-    member,
-    message,
-    inboxId,
-    timestamp,
-    context.now.getTime(),
-  )
+  const dedupeKey = await dedupeKeyFor({
+    groupId: group.group.fonnte_group_id,
+    member: payload.member,
+    message: payload.message,
+    inboxId: payload.inboxId,
+    timestamp: payload.timestamp,
+    draftId: pendingDraft?.id,
+    nowMs: context.now.getTime(),
+  })
   const duplicate = await context.db.selectRows<{ id: string }>('wa_ai_inbox', { inbox_id: `eq.${dedupeKey}` }, 'id')
   if (duplicate.length > 0) {
     // Sengaja hanya dicatat: pesan ganda tidak boleh memicu query lain.
@@ -389,24 +399,31 @@ export async function fonnteWebhook(context: RouteContext): Promise<Response> {
     return ok({ duplicate: true })
   }
 
-  const command = addMatch !== null ? 'add' : deleteMatch !== null ? 'delete' : (confirmMatch?.[1]?.toLowerCase() === 'batal' ? 'cancel' : 'confirm')
   await context.db.insertRow('wa_ai_inbox', {
     inbox_id: dedupeKey,
     group_id: group.group.fonnte_group_id,
-    member: member === '' ? null : member,
-    command,
+    member: payload.member === '' ? null : payload.member,
+    command: parsedCommand.kind,
     received_at: context.now.toISOString(),
   }, 'id')
 
   try {
-    if (addMatch !== null || deleteMatch !== null) {
+    if (parsedCommand.kind === 'add' || parsedCommand.kind === 'delete') {
       const product = await loadProduct(context, group.group.product_id)
       if (product === null || !product.active) {
         await reply(context, group.target, 'Produk grup ini tidak aktif. Citta tidak bisa menambah jadwal.', null)
         return ok({ ignored: true, reason: 'PRODUCT_INACTIVE' })
       }
 
-      const text = (addMatch?.[1] ?? deleteMatch?.[1] ?? '').trim()
+      const text = parsedCommand.text
+      if (text === '') {
+        const hint = parsedCommand.kind === 'add'
+          ? 'Kirim teks jadwal setelah //add.\nContoh: //add 30 Nov 2026 09.00 Hotel Aston Pekalongan'
+          : 'Kirim tanggal/lokasi jadwal setelah //delete.\nContoh: //delete 30 Nov 2026 Pekalongan'
+        const replySent = await reply(context, group.target, hint, null)
+        return ok({ ignored: true, reason: 'EMPTY_TEXT', reply_sent: replySent })
+      }
+
       if (text.length > MAX_INPUT_CHARS) {
         await reply(context, group.target, `Teks terlalu panjang (maks ${MAX_INPUT_CHARS} karakter).`, null)
         return ok({ ignored: true, reason: 'TOO_LONG' })
@@ -419,12 +436,12 @@ export async function fonnteWebhook(context: RouteContext): Promise<Response> {
         { status: 'cancelled' },
       )
 
-      return addMatch !== null
-        ? await handleAdd(context, group, product, settings, text, member)
-        : await handleDelete(context, group, product, settings, text, member)
+      return parsedCommand.kind === 'add'
+        ? await handleAdd(context, group, product, settings, text, payload.member)
+        : await handleDelete(context, group, product, settings, text, payload.member)
     }
 
-    return await handleConfirmation(context, group, confirmMatch as RegExpExecArray)
+    return await handleConfirmation(context, group, pendingDraft as DraftRow, parsedCommand)
   } catch (error) {
     // Klaim dedupe dilepas supaya percobaan ulang Fonnte tidak ikut tertelan:
     // tanpa ini satu error sesaat mengunci pesan itu selamanya (A86).
@@ -494,7 +511,7 @@ async function handleAdd(
     advertiser_codes: normalized.advertiserCodes,
   }, normalized.issues, settings.model)
 
-  await reply(
+  const replySent = await reply(
     context,
     group.target,
     renderAddPreview(
@@ -508,7 +525,7 @@ async function handleAdd(
     ),
     null,
   )
-  return ok({ draft_id: draft.id, code: draft.code })
+  return ok({ draft_id: draft.id, code: draft.code, reply_sent: replySent })
 }
 
 // ---------------------------------------------------------------------------
@@ -551,7 +568,7 @@ async function handleDelete(
     await reply(
       context,
       group.target,
-      `⚠ ${normalized.issues[0] ?? 'Tanggal tidak ditemukan.'}\nContoh: /delete 30 Nov 2026 Pekalongan`,
+      `⚠ ${normalized.issues[0] ?? 'Tanggal tidak ditemukan.'}\nContoh: //delete 30 Nov 2026 Pekalongan`,
       null,
     )
     return ok({ error: 'INVALID_MATCH' })
@@ -605,57 +622,46 @@ async function handleDelete(
     })),
   }, [], settings.model)
 
-  await reply(context, group.target, renderDeletePreview(product, draft.payload.candidates ?? []), null)
-  return ok({ draft_id: draft.id, code: draft.code })
+  const replySent = await reply(context, group.target, renderDeletePreview(product, draft.payload.candidates ?? []), null)
+  return ok({ draft_id: draft.id, code: draft.code, reply_sent: replySent })
 }
 
 // ---------------------------------------------------------------------------
-// YA / BATAL
+// //ya / //batal
 // ---------------------------------------------------------------------------
 
 async function handleConfirmation(
   context: RouteContext,
   group: ResolvedGroup,
-  match: RegExpExecArray,
+  draft: DraftRow,
+  command: Extract<ParsedAiCommand, { kind: 'confirm' | 'cancel' }>,
 ): Promise<Response> {
-  const drafts = await context.db.selectRows<DraftRow>(
-    'ai_drafts',
-    { wa_group_id: `eq.${group.group.fonnte_group_id}`, status: 'eq.pending' },
-    DRAFT_COLUMNS,
-  )
-  const draft = drafts[0]
-  if (draft === undefined) {
-    await reply(context, group.target, 'Tidak ada draft yang menunggu konfirmasi. Kirim /add atau /delete dulu.', null)
-    return ok({ ignored: true, reason: 'NO_DRAFT' })
-  }
-
   if (Date.parse(draft.expires_at) <= context.now.getTime()) {
     await context.db.updateRows('ai_drafts', { id: `eq.${draft.id}`, status: 'eq.pending' }, { status: 'expired' })
-    await reply(context, group.target, 'Draft sudah kedaluwarsa. Kirim ulang perintah /add atau /delete.', null)
-    return ok({ ignored: true, reason: 'EXPIRED' })
+    const replySent = await reply(context, group.target, 'Draft sudah kedaluwarsa. Kirim ulang perintah //add atau //delete.', null)
+    return ok({ ignored: true, reason: 'EXPIRED', reply_sent: replySent })
   }
 
-  const action = (match[1] ?? '').toLowerCase()
-  if (action === 'batal') {
+  if (command.kind === 'cancel') {
     const result = (await context.db.rpc<{ status?: string } | null>('ai_cancel_draft', {
       p_draft_id: draft.id,
       p_group_id: group.group.fonnte_group_id,
     })) ?? { status: 'NOT_PENDING' }
-    await reply(context, group.target, result.status === 'CANCELLED' ? 'Dibatalkan. Tidak ada yang disimpan.' : 'Draft sudah tidak aktif.', null)
-    return ok({ cancelled: true })
+    const replySent = await reply(context, group.target, result.status === 'CANCELLED' ? 'Dibatalkan. Tidak ada yang disimpan.' : 'Draft sudah tidak aktif.', null)
+    return ok({ cancelled: true, reply_sent: replySent })
   }
 
-  const number = match[2] === undefined ? null : Number(match[2])
+  const number = command.selection
   if (number !== null && (!Number.isInteger(number) || number < 1)) {
-    await reply(context, group.target, 'Nomor tidak valid. Balas *YA* atau *YA 2*.', null)
-    return ok({ ignored: true, reason: 'INVALID_SELECTION' })
+    const replySent = await reply(context, group.target, 'Nomor tidak valid. Balas *//ya* atau *//ya 2*.', null)
+    return ok({ ignored: true, reason: 'INVALID_SELECTION', reply_sent: replySent })
   }
   const total = draft.command === 'add'
     ? (draft.payload.items?.length ?? 0)
     : (draft.payload.candidates?.length ?? 0)
   if (number !== null && number > total) {
-    await reply(context, group.target, `Nomor ${number} tidak ada. Draft ini hanya berisi ${total} baris.`, null)
-    return ok({ ignored: true, reason: 'INVALID_SELECTION' })
+    const replySent = await reply(context, group.target, `Nomor ${number} tidak ada. Draft ini hanya berisi ${total} baris.`, null)
+    return ok({ ignored: true, reason: 'INVALID_SELECTION', reply_sent: replySent })
   }
 
   const result = (await context.db.rpc<ConfirmResult | null>('ai_confirm_draft', {
@@ -665,8 +671,8 @@ async function handleConfirmation(
     p_selection: number === null ? null : [number],
   })) ?? { status: 'NOT_FOUND' }
 
-  await reply(context, group.target, renderConfirmResult(draft, result, number), null)
-  return ok({ status: result.status, saved: result.saved ?? 0 })
+  const replySent = await reply(context, group.target, renderConfirmResult(draft, result, number), null)
+  return ok({ status: result.status, saved: result.saved ?? 0, reply_sent: replySent })
 }
 
 // ---------------------------------------------------------------------------
@@ -677,8 +683,13 @@ type ResolvedGroup =
   | { target: string; group: GroupRow; member: string; error: null }
   | { target: string; group: GroupRow; member: string; error: string }
 
-async function resolveGroup(context: RouteContext, sender: string, member: string): Promise<ResolvedGroup | null> {
-  const candidates = [sender, member].filter((value) => value !== '')
+async function resolveGroup(
+  context: RouteContext,
+  groupField: string,
+  sender: string,
+  member: string,
+): Promise<ResolvedGroup | null> {
+  const candidates = Array.from(new Set([groupField, sender, member].filter((value) => value !== '')))
   if (candidates.length === 0) return null
 
   const rows = await context.db.selectRows<GroupRow>(
@@ -700,10 +711,16 @@ async function resolveGroup(context: RouteContext, sender: string, member: strin
   }
 
   const group = active[0] as GroupRow
-  // Fonnte mengirim `sender` sebagai id grup untuk pesan grup; `member` adalah
-  // pengirim. Bila ternyata terbalik, pencarian di atas tetap menemukan grup
-  // yang benar dan balasan tetap diarahkan ke id grup.
-  const target = sender === group.fonnte_group_id ? sender : member === group.fonnte_group_id ? member : group.fonnte_group_id
+  // Fonnte mengirim id grup di `sender` atau `group` (atau terbalik ke `member`).
+  // Balasan selalu diarahkan ke id grup yang cocok di `wa_product_groups`.
+  const target =
+    groupField === group.fonnte_group_id
+      ? groupField
+      : sender === group.fonnte_group_id
+        ? sender
+        : member === group.fonnte_group_id
+          ? member
+          : group.fonnte_group_id
   return { target, group, member, error: null }
 }
 
@@ -881,7 +898,7 @@ async function reply(context: RouteContext, target: string, message: string, inb
   const result = await sendWhatsAppMessage(context.env, token, target, message, {
     inboxId: inboxId ?? undefined,
   })
-  if (!result.sent) console.error(`[ai] balasan gagal: ${result.error}`)
+  if (!result.sent) console.error(`[ai] balasan gagal (target=${target}): ${result.error}`)
   return result.sent
 }
 
@@ -936,10 +953,10 @@ function renderAddPreview(
   lines.push('')
 
   if (items.filter((item) => item.valid).length > 1) {
-    lines.push('Balas *YA 2* untuk hanya menyimpan nomor 2.')
+    lines.push('Balas *//ya 2* untuk hanya menyimpan nomor 2.')
   }
-  lines.push('Balas *YA* untuk simpan.')
-  lines.push('Balas *BATAL* untuk batal.')
+  lines.push('Balas *//ya* untuk simpan.')
+  lines.push('Balas *//batal* untuk batal.')
   lines.push('Berlaku 60 menit.')
   return clampMessage(lines.join('\n'))
 }
@@ -954,7 +971,7 @@ function renderNoValidItems(
     lines.push(`${index + 1}. ${item.issues.join(' ') || 'Baris tidak valid.'}`)
   })
   if (issues.length > 0) lines.push('', ...issues)
-  lines.push('', 'Perbaiki teks lalu kirim ulang /add.')
+  lines.push('', 'Perbaiki teks lalu kirim ulang //add.')
   return clampMessage(lines.join('\n'))
 }
 
@@ -972,14 +989,14 @@ function renderDeletePreview(product: ProductRow, candidates: CandidateRow[]): s
     if (candidate.blocked === true) lines.push('   ! Punya deadline iklan manual - tidak bisa dihapus dari sini.')
     lines.push('')
   })
-  lines.push(candidates.length > 1 ? 'Balas *YA 2* untuk memilih nomor 2.' : 'Balas *YA* untuk hapus.')
-  lines.push('Balas *BATAL* untuk batal.')
+  lines.push(candidates.length > 1 ? 'Balas *//ya 2* untuk memilih nomor 2.' : 'Balas *//ya* untuk hapus.')
+  lines.push('Balas *//batal* untuk batal.')
   lines.push('Berlaku 60 menit.')
   return clampMessage(lines.join('\n'))
 }
 
 function renderConfirmResult(draft: DraftRow, result: ConfirmResult, number: number | null): string {
-  if (result.status === 'EXPIRED') return 'Draft sudah kedaluwarsa. Kirim ulang perintah /add atau /delete.'
+  if (result.status === 'EXPIRED') return 'Draft sudah kedaluwarsa. Kirim ulang perintah //add atau //delete.'
   if (result.status === 'NOT_PENDING') return 'Draft ini sudah diproses sebelumnya.'
   if (result.status === 'WRONG_GROUP') return 'Draft ini bukan milik grup ini.'
   if (result.status === 'NOT_FOUND') return 'Draft tidak ditemukan.'
@@ -1073,30 +1090,6 @@ function randomCode(): string {
   return Array.from(bytes, (byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join('')
 }
 
-/**
- * Kunci dedupe webhook (A86).
- *
- * Fonnte mengirim `inboxid`/`timestamp` sebagai angka. Selama keduanya dibaca
- * dengan `readString`, kunci jatuh ke hash isi pesan: `YA` pertama diproses,
- * semua `YA` berikutnya dari grup dan member yang sama dianggap duplikat dan
- * dibuang diam-diam. Urutan di sini: id pesan asli -> hash + timestamp ->
- * hash berjendela 60 detik (cukup menahan retry Fonnte, tidak menahan pesan
- * manusia yang dikirim beberapa menit kemudian).
- */
-async function dedupeKeyFor(
-  groupId: string,
-  member: string,
-  message: string,
-  inboxId: string,
-  timestamp: string,
-  nowMs: number,
-): Promise<string> {
-  if (inboxId !== '') return `inbox:${inboxId}`
-  if (timestamp !== '') return `hash:${await sha256Hex(`${groupId}|${member}|${message}|${timestamp}`)}`
-  const window = Math.floor(nowMs / 60_000)
-  return `hash:${await sha256Hex(`${groupId}|${member}|${message}|${window}`)}`
-}
-
 /** Lepas klaim dedupe setelah pemrosesan gagal, agar pesan bisa dicoba ulang. */
 async function releaseInboxClaim(context: RouteContext, dedupeKey: string): Promise<void> {
   try {
@@ -1104,11 +1097,6 @@ async function releaseInboxClaim(context: RouteContext, dedupeKey: string): Prom
   } catch (error) {
     console.error(`[ai] gagal melepas klaim inbox: ${error instanceof Error ? error.message : 'unknown'}`)
   }
-}
-
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
 function friendlyAiError(error: string): string {

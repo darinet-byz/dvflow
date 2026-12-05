@@ -275,6 +275,7 @@ describe('WA Admin Bot page', () => {
       fireEvent.click(await screen.findByRole('tab', { name: 'Citta AI' }))
 
       expect(await screen.findByText('AB12')).toBeTruthy()
+      expect(screen.getAllByText('//add').length).toBeGreaterThan(0)
       fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi' }))
       const dialog = await screen.findByRole('dialog', { name: 'Konfirmasi Draft' })
       expect(screen.getByText(/Simpan 8 jadwal/)).toBeTruthy()

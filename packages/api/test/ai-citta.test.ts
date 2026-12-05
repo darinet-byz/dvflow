@@ -131,8 +131,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('A82: Citta AI', () => {
-  it('tanpa /add atau /delete tidak memanggil AI dan tidak menulis apa pun', async () => {
+describe('A82/A84/A86/A102: Citta AI', () => {
+  it('tanpa //add atau //delete tidak memanggil AI dan tidak menulis apa pun', async () => {
     const { api, state } = await setup()
     const { fetchMock } = stubAi(ADD_AI_REPLY)
 
@@ -152,18 +152,18 @@ describe('A82: Citta AI', () => {
 
   it('secret webhook salah ditolak 404', async () => {
     const { api } = await setup()
-    const response = await webhook(api, { sender: GROUP_ID, message: '/add x' }, 'salah')
+    const response = await webhook(api, { sender: GROUP_ID, message: '//add x' }, 'salah')
     expect(response.status).toBe(404)
   })
 
-  it('/add membuat preview dari produk grup, lalu YA menyimpan dengan kota', async () => {
+  it('//add membuat preview dari produk grup, lalu //ya menyimpan dengan kota', async () => {
     const { api, state } = await setup()
     const { calls } = stubAi(ADD_AI_REPLY)
 
     const added = await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: '/add jadwal terbaru\nPEKALONGAN\n30 Nov 2026\n09.00 WIB\nHotel Aston Pekalongan',
+      message: '//add jadwal terbaru\nPEKALONGAN\n30 Nov 2026\n09.00 WIB\nHotel Aston Pekalongan',
       inboxid: 'add-1',
     })
     expect(added.status).toBe(200)
@@ -182,16 +182,18 @@ describe('A82: Citta AI', () => {
       valid: true,
     })
 
-    const preview = calls.find((call) => call.url.endsWith('/send'))?.body ?? ''
-    expect(preview).toContain('Cek+dulu')
-    expect(preview).toContain('Hotel+Aston+Pekalongan')
-    expect(preview).toContain('Kota%3A+Pekalongan')
+    const preview = new URLSearchParams(calls.find((call) => call.url.endsWith('/send'))?.body ?? '').get('message') ?? ''
+    expect(preview).toContain('Cek dulu')
+    expect(preview).toContain('Hotel Aston Pekalongan')
+    expect(preview).toContain('Kota: Pekalongan')
     expect(preview).toContain('Seminar')
+    expect(preview).toContain('*//ya*')
+    expect(preview).toContain('*//batal*')
 
     const confirmed = await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: 'YA',
+      message: '//ya',
       inboxid: 'add-2',
     })
     expect(confirmed.status).toBe(200)
@@ -212,7 +214,7 @@ describe('A82: Citta AI', () => {
     const body = {
       sender: GROUP_ID,
       member: '628111',
-      message: '/add 30 Nov 2026 09.00 Hotel Aston Pekalongan',
+      message: '//add 30 Nov 2026 09.00 Hotel Aston Pekalongan',
       inboxid: 'same-inbox',
     }
 
@@ -231,7 +233,7 @@ describe('A82: Citta AI', () => {
     await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: '/add 30 Nov 2026 09.00 Hotel',
+      message: '//add 30 Nov 2026 09.00 Hotel',
       inboxid: 'off-1',
     })
 
@@ -239,7 +241,7 @@ describe('A82: Citta AI', () => {
     expect(state.aiDrafts).toHaveLength(0)
   })
 
-  it('/delete menampilkan kandidat produk grup, lalu YA menghapus dan menyimpan snapshot', async () => {
+  it('//delete menampilkan kandidat produk grup, lalu //ya menghapus dan menyimpan snapshot', async () => {
     const { api, state } = await setup()
     state.eventCalendar.push({
       id: 'event-1',
@@ -256,7 +258,7 @@ describe('A82: Citta AI', () => {
     await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: '/delete 30 Nov 2026 Pekalongan',
+      message: '//delete 30 Nov 2026 Pekalongan',
       inboxid: 'del-1',
     })
     expect(state.aiDrafts).toHaveLength(1)
@@ -266,7 +268,7 @@ describe('A82: Citta AI', () => {
     await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: 'YA',
+      message: '//ya',
       inboxid: 'del-2',
     })
 
@@ -301,7 +303,7 @@ describe('A82: Citta AI', () => {
     await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: '/delete 30 Nov 2026',
+      message: '//delete 30 Nov 2026',
       inboxid: 'del-ad-1',
     })
 
@@ -335,7 +337,7 @@ describe('A82: Citta AI', () => {
     await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: '/delete 30 Nov 2026',
+      message: '//delete 30 Nov 2026',
       inboxid: 'del-ad-ai',
     })
 
@@ -352,7 +354,7 @@ describe('A82: Citta AI', () => {
     await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: '/add 30 Nov 2026 09.00 Hotel Aston Pekalongan',
+      message: '//add 30 Nov 2026 09.00 Hotel Aston Pekalongan',
       inboxid: 'fail-1',
     })
 
@@ -413,7 +415,7 @@ describe('A82: Citta AI', () => {
     await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: '/add 30 Nov 2026 09.00 Hotel',
+      message: '//add 30 Nov 2026 09.00 Hotel',
       inboxid: 'amb-1',
     })
 
@@ -421,7 +423,7 @@ describe('A82: Citta AI', () => {
     expect(calls.some((call) => call.url.endsWith('/send') && call.body.includes('lebih+dari+satu+produk'))).toBe(true)
   })
 
-  it('A84: konfirmasi /add membuat deadline iklan H-21 dari event paling awal', async () => {
+  it('A84: konfirmasi //add membuat deadline iklan H-21 dari event paling awal', async () => {
     const { api, state } = await setup()
     stubAi({
       batch: '61',
@@ -436,7 +438,7 @@ describe('A82: Citta AI', () => {
     await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: '/add batch 61 untuk Zul',
+      message: '//add batch 61 untuk Zul',
       inboxid: 'ads-1',
     })
     expect(state.aiDrafts).toHaveLength(1)
@@ -445,7 +447,7 @@ describe('A82: Citta AI', () => {
     await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: 'YA',
+      message: '//ya',
       inboxid: 'ads-2',
     })
 
@@ -472,13 +474,13 @@ describe('A82: Citta AI', () => {
     await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: '/add jadwal Garut',
+      message: '//add jadwal Garut',
       inboxid: 'inc-1',
     })
     await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: 'YA',
+      message: '//ya',
       inboxid: 'inc-2',
     })
 
@@ -505,7 +507,7 @@ describe('A82: Citta AI', () => {
     await webhook(api, {
       sender: GROUP_ID,
       member: '628111',
-      message: '/add batch 61 untuk Zul',
+      message: '//add batch 61 untuk Zul',
       inboxid: 'dash-1',
     })
     const draftId = String(state.aiDrafts[0]?.['id'])
@@ -518,22 +520,21 @@ describe('A82: Citta AI', () => {
     expect(calls.some((call) => call.url.endsWith('/send'))).toBe(true)
   })
 
-  it('A86: inboxid numerik membuat YA berulang tetap diproses', async () => {
+  it('A86/A102: inboxid numerik positif membuat //ya berulang tetap diproses', async () => {
     const { api, state } = await setup()
     stubAi(ADD_AI_REPLY)
 
-    await webhook(api, { sender: GROUP_ID, member: '628111', message: '/add 30 Nov 2026 09.00 Hotel Aston Pekalongan', inboxid: 7001, timestamp: 1795000000 })
-    await webhook(api, { sender: GROUP_ID, member: '628111', message: 'YA', inboxid: 7002, timestamp: 1795000005 })
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '//add 30 Nov 2026 09.00 Hotel Aston Pekalongan', inboxid: 7001, timestamp: 1795000000 })
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '//ya', inboxid: 7002, timestamp: 1795000005 })
 
-    // Jadwal kedua berbeda supaya bukan duplikat; teks "YA" sengaja sama persis.
     stubAi({
       items: [
         { category: 'Seminar', event_date: '2026-12-01', start_time: '09:00', city: 'Tegal', location: 'Hotel Prime Biz Tegal' },
       ],
       issues: [],
     })
-    await webhook(api, { sender: GROUP_ID, member: '628111', message: '/add 1 Des 2026 09.00 Hotel Prime Biz Tegal', inboxid: 7003, timestamp: 1795000060 })
-    await webhook(api, { sender: GROUP_ID, member: '628111', message: 'YA', inboxid: 7004, timestamp: 1795000065 })
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '//add 1 Des 2026 09.00 Hotel Prime Biz Tegal', inboxid: 7003, timestamp: 1795000060 })
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '//ya', inboxid: 7004, timestamp: 1795000065 })
 
     expect(state.waAiInbox.map((row) => row['inbox_id'])).toEqual([
       'inbox:7001',
@@ -542,37 +543,176 @@ describe('A82: Citta AI', () => {
       'inbox:7004',
     ])
     expect(state.aiDrafts).toHaveLength(2)
-    expect(state.aiDrafts.every((draft) => draft['status'] !== 'pending')).toBe(true)
+    expect(state.aiDrafts.every((draft) => draft['status'] === 'confirmed')).toBe(true)
   })
 
-  it('A86: timestamp numerik membedakan dua pesan YA yang teksnya sama', async () => {
+  it('A102: inboxid=0 dan "0" TIDAK menghasilkan inbox:0 sehingga //add lalu //ya dan perintah berikutnya tetap jalan', async () => {
     const { api, state } = await setup()
     stubAi(ADD_AI_REPLY)
 
-    await webhook(api, { sender: GROUP_ID, member: '628111', message: 'YA', timestamp: 1795000000 })
-    await webhook(api, { sender: GROUP_ID, member: '628111', message: 'YA', timestamp: 1795000100 })
+    await webhook(api, { sender: GROUP_ID, member: '164669213913286@lid', message: '//add 30 Nov 2026 09.00 Hotel Aston Pekalongan', inboxid: 0, timestamp: 1795000000 })
+    await webhook(api, { sender: GROUP_ID, member: '164669213913286@lid', message: '//ya', inboxid: 0, timestamp: 1795000005 })
+
+    stubAi({
+      items: [
+        { category: 'Seminar', event_date: '2026-12-01', start_time: '09:00', city: 'Tegal', location: 'Hotel Prime Biz Tegal' },
+      ],
+      issues: [],
+    })
+    await webhook(api, { sender: GROUP_ID, member: '164669213913286@lid', message: '//add 1 Des 2026 09.00 Hotel Prime Biz Tegal', inboxid: '0', timestamp: 1795000060 })
+    await webhook(api, { sender: GROUP_ID, member: '164669213913286@lid', message: '//ya', inboxid: '0', timestamp: 1795000065 })
 
     const keys = state.waAiInbox.map((row) => String(row['inbox_id']))
-    expect(keys).toHaveLength(2)
-    expect(new Set(keys).size).toBe(2)
+    expect(keys).toHaveLength(4)
+    expect(keys.includes('inbox:0')).toBe(false)
     expect(keys.every((key) => key.startsWith('hash:'))).toBe(true)
+    expect(state.eventCalendar).toHaveLength(2)
+    expect(state.aiDrafts.every((draft) => draft['status'] === 'confirmed')).toBe(true)
   })
 
-  it('A86: tanpa id pesan, YA yang sama tetap diproses setelah jendela dedupe lewat', async () => {
-    let now = new Date('2026-10-13T08:00:00.000Z')
+  it('A102: timestamp=0 dan inboxid=0 diabaikan lalu jatuh aman ke jendela 60 detik + draftId', async () => {
+    let now = new Date('2026-10-13T08:00:10.000Z')
     const { api, state } = await setup({ now: () => now })
     stubAi(ADD_AI_REPLY)
 
-    const first = await webhook(api, { sender: GROUP_ID, member: '628111', message: 'YA' })
-    expect((await readBody<{ data: { duplicate?: boolean } }>(first)).data.duplicate).toBeUndefined()
+    // Draft 1 + konfirmasi //ya (keduanya inboxid: 0, timestamp: 0)
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '//add 30 Nov 2026 09.00 Hotel Aston Pekalongan', inboxid: 0, timestamp: 0 })
+    const confirm1 = await webhook(api, { sender: GROUP_ID, member: '628111', message: '//ya', inboxid: 0, timestamp: 0 })
+    expect((await readBody<{ data: { status?: string } }>(confirm1)).data.status).toBe('CONFIRMED')
 
-    const repeat = await webhook(api, { sender: GROUP_ID, member: '628111', message: 'YA' })
-    expect((await readBody<{ data: { duplicate?: boolean } }>(repeat)).data.duplicate).toBe(true)
-    expect(state.waAiInbox).toHaveLength(1)
+    // Retry //add yang persis sama dalam menit yang sama ditahan sebagai duplikat
+    const retryAdd = await webhook(api, { sender: GROUP_ID, member: '628111', message: '//add 30 Nov 2026 09.00 Hotel Aston Pekalongan', inboxid: 0, timestamp: 0 })
+    expect((await readBody<{ data: { duplicate?: boolean } }>(retryAdd)).data.duplicate).toBe(true)
 
-    now = new Date(now.getTime() + 61_000)
-    await webhook(api, { sender: GROUP_ID, member: '628111', message: 'YA' })
-    expect(state.waAiInbox).toHaveLength(2)
+    // Draft 2 + konfirmasi //ya dalam menit yang SAMA tetap diproses karena draftId berbeda
+    stubAi({
+      items: [
+        { category: 'Seminar', event_date: '2026-12-01', start_time: '09:00', city: 'Tegal', location: 'Hotel Prime Biz Tegal' },
+      ],
+      issues: [],
+    })
+    now = new Date('2026-10-13T08:00:25.000Z')
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '//add 1 Des 2026 09.00 Hotel Prime Biz Tegal', inboxid: 0, timestamp: '0' })
+    const confirm2 = await webhook(api, { sender: GROUP_ID, member: '628111', message: '//ya', inboxid: 0, timestamp: '0' })
+    expect((await readBody<{ data: { status?: string } }>(confirm2)).data.status).toBe('CONFIRMED')
+    expect(state.eventCalendar).toHaveLength(2)
+
+    // Setelah jendela 60 detik lewat, perintah teks sama bisa diproses lagi
+    now = new Date('2026-10-13T08:01:30.000Z')
+    const afterWindow = await webhook(api, { sender: GROUP_ID, member: '628111', message: '//add 30 Nov 2026 09.00 Hotel Aston Pekalongan', inboxid: 0, timestamp: 0 })
+    expect((await readBody<{ data: { duplicate?: boolean } }>(afterWindow)).data.duplicate).toBeUndefined()
+  })
+
+  it('A102: //ya dan //batal tanpa draft pending diabaikan total (tidak menulis wa_ai_inbox dan tidak membalas)', async () => {
+    const { api, state } = await setup()
+    const { fetchMock } = stubAi(ADD_AI_REPLY)
+
+    const resYa = await webhook(api, { sender: GROUP_ID, member: '628111', message: '//ya', inboxid: 0 })
+    const resBatal = await webhook(api, { sender: GROUP_ID, member: '628111', message: '//batal', inboxid: 0 })
+
+    expect((await readBody<{ data: { ignored?: boolean; reason?: string } }>(resYa)).data).toMatchObject({ ignored: true, reason: 'NO_DRAFT' })
+    expect((await readBody<{ data: { ignored?: boolean; reason?: string } }>(resBatal)).data).toMatchObject({ ignored: true, reason: 'NO_DRAFT' })
+    expect(state.waAiInbox).toHaveLength(0)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('A102: URL, protocol-relative URL, single-slash lama, dan kata YA polos semua diabaikan (0 query/call)', async () => {
+    const { api, state } = await setup()
+    const { fetchMock } = stubAi(ADD_AI_REPLY)
+
+    const nonCommands = [
+      'https://add.com/jadwal',
+      'http://ya.id',
+      'cek https://example.com/delete',
+      '//add.example.com/path',
+      '//add/test',
+      '//delete.php',
+      '//ya.com',
+      '//ya/ok',
+      '//ya nanti aja',
+      '//batal.id',
+      'halo //add 30 Nov 2026',
+      '/add 30 Nov 2026 09.00 Hotel Aston',
+      '/delete 30 Nov 2026',
+      '/ya',
+      'ya',
+      'YA',
+      'BATAL',
+    ]
+
+    for (const message of nonCommands) {
+      const response = await webhook(api, { sender: GROUP_ID, member: '628111', message, inboxid: 0 })
+      expect((await readBody<{ data: { ignored?: boolean } }>(response)).data.ignored).toBe(true)
+    }
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(state.waAiInbox).toHaveLength(0)
+    expect(state.aiDrafts).toHaveLength(0)
+  })
+
+  it('A102: variasi *//ya*, //Ya., //YA!, *//ya 2*, dan *//batal* bekerja saat ada draft pending', async () => {
+    const { api, state } = await setup()
+    stubAi({
+      items: [
+        { category: 'Seminar', event_date: '2026-12-01', start_time: '09:00', city: 'Tegal', location: 'Hotel Prime Tegal' },
+        { category: 'Seminar', event_date: '2026-12-02', start_time: '09:00', city: 'Solo', location: 'Hotel Swiss Solo' },
+      ],
+      issues: [],
+    })
+
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '//add dua jadwal', inboxid: 8001 })
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '*//ya 2*', inboxid: 8002 })
+    expect(state.eventCalendar).toHaveLength(1)
+    expect(state.eventCalendar[0]).toMatchObject({ city: 'Solo', location: 'Hotel Swiss Solo' })
+
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '//add lagi', inboxid: 8003 })
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '*//batal*.', inboxid: 8004 })
+    expect(state.aiDrafts[1]?.['status']).toBe('cancelled')
+
+    stubAi({
+      items: [
+        { category: 'Seminar', event_date: '2026-12-05', start_time: '09:00', city: 'Jogja', location: 'Hotel Tentrem Jogja' },
+      ],
+      issues: [],
+    })
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '//add Jogja', inboxid: 8005 })
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '//Ya!', inboxid: 8006 })
+    expect(state.eventCalendar).toHaveLength(2)
+  })
+
+  it('A102: payload Fonnte dengan field group terpisah tetap dikenali dan dibalas ke group', async () => {
+    const { api, state } = await setup()
+    const { calls } = stubAi(ADD_AI_REPLY)
+
+    await webhook(api, {
+      group: GROUP_ID,
+      sender: '628111',
+      member: '628111',
+      message: '//add 30 Nov 2026 09.00 Hotel Aston Pekalongan',
+      inboxid: 9001,
+    })
+
+    expect(state.aiDrafts).toHaveLength(1)
+    const sendBody = new URLSearchParams(calls.find((call) => call.url.endsWith('/send'))?.body ?? '')
+    expect(sendBody.get('target')).toBe(GROUP_ID)
+  })
+
+  it('A102: //add dan //delete kosong tidak memanggil AI dan membalas panduan singkat', async () => {
+    const { api, state } = await setup()
+    const { fetchMock, calls } = stubAi(ADD_AI_REPLY)
+
+    const emptyAdd = await webhook(api, { sender: GROUP_ID, member: '628111', message: '//add', inboxid: 9101 })
+    const emptyDel = await webhook(api, { sender: GROUP_ID, member: '628111', message: '//delete   ', inboxid: 9102 })
+
+    expect((await readBody<{ data: { reason?: string } }>(emptyAdd)).data.reason).toBe('EMPTY_TEXT')
+    expect((await readBody<{ data: { reason?: string } }>(emptyDel)).data.reason).toBe('EMPTY_TEXT')
+    expect(state.aiRuns).toHaveLength(0)
+    expect(state.aiDrafts).toHaveLength(0)
+    expect(calls.filter((call) => call.url.endsWith('/chat/completions'))).toHaveLength(0)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const hints = calls.map((call) => new URLSearchParams(call.body).get('message') ?? '')
+    expect(hints[0]).toContain('//add')
+    expect(hints[1]).toContain('//delete')
   })
 
   it('A86: pesan chat memuat nama hari dan label Workshop', async () => {
@@ -584,8 +724,8 @@ describe('A82: Citta AI', () => {
       issues: [],
     })
 
-    await webhook(api, { sender: GROUP_ID, member: '628111', message: '/add workshop Pekalongan', inboxid: 'fmt-1' })
-    await webhook(api, { sender: GROUP_ID, member: '628111', message: 'YA', inboxid: 'fmt-2' })
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '//add workshop Pekalongan', inboxid: 'fmt-1' })
+    await webhook(api, { sender: GROUP_ID, member: '628111', message: '//ya', inboxid: 'fmt-2' })
 
     const messages = calls
       .filter((call) => call.url.endsWith('/send'))
