@@ -1,6 +1,6 @@
 import { requirePermission, productAccess, assertOrderAccess } from '../permissions'
 import { resolveProductAlias } from '../webhooks/handlers'
-import { buildCheckinPath, isOrderIdShaped, TICKET_QR_ASSET_VERSION } from '@dvflow/shared'
+import { buildCheckinPath, isOrderIdShaped, normalizeCode, TICKET_QR_ASSET_VERSION } from '@dvflow/shared'
 import type { Db } from '../db/types'
 import { ApiFailure } from '../http/errors'
 import { ok, readJsonObject } from '../http/response'
@@ -364,7 +364,7 @@ function readTickets(body: Record<string, unknown>): number | null {
  */
 export async function checkinSeminar(
   context: RouteContext,
-  input: { orderId: string; source: 'seminar_qr' | 'seminar_manual'; tickets?: number | null },
+  input: { orderId: string; source: 'seminar_qr' | 'seminar_manual'; tickets?: number | null; expectedProductCode?: string | null },
 ): Promise<Response> {
   const operator = await requirePermission(context, 'operasional.scan_qr')
   if (input.source === 'seminar_manual') await requirePermission(context, 'action.manual_checkin')
@@ -377,6 +377,21 @@ export async function checkinSeminar(
   const orderBefore = await loadOrder(context.db, input.orderId)
   if (!orderBefore) throw new ApiFailure('ORDER_NOT_FOUND')
   assertOrderAccess(access, { product_code: orderBefore.product_code ?? null, advertiser_code: orderBefore.advertiser_code })
+
+  // A103 (Opsi X): bila operator sedang memilih 1 produk spesifik, tolak tiket milik produk lain
+  // sebelum menulis kehadiran agar tidak salah check-in lintas acara.
+  const expectedProduct = input.expectedProductCode ? normalizeCode(input.expectedProductCode) : ''
+  const actualProduct = orderBefore.product_code ? normalizeCode(orderBefore.product_code) : ''
+  if (expectedProduct !== '' && actualProduct !== expectedProduct) {
+    const actualLabel = orderBefore.product_name
+      ? `${orderBefore.product_code ?? '-'} (${orderBefore.product_name})`
+      : (orderBefore.product_code ?? 'tidak dikenal')
+    throw new ApiFailure(
+      'PRODUCT_SCOPE_MISMATCH',
+      `expected=${expectedProduct} actual=${actualProduct}`,
+      `Tiket ini milik produk ${actualLabel}, bukan ${expectedProduct}. Ganti produk aktif untuk memindai tiket ini.`,
+    )
+  }
 
   const result = await context.db.rpc<CheckinResult>('checkin_seminar', {
     p_order_id: input.orderId,
@@ -422,9 +437,11 @@ function describeOperator(user: UserRow): { user_id: string; display_name: strin
  */
 export async function checkinByQr(context: RouteContext): Promise<Response> {
   const body = await readJsonObject(context.request)
+  const expectedProductCode = typeof body['expected_product_code'] === 'string' ? body['expected_product_code'] : null
   return checkinSeminar(context, {
     orderId: context.params['orderId'] ?? '',
     source: 'seminar_qr',
     tickets: readTickets(body),
+    expectedProductCode,
   })
 }

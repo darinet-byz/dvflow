@@ -3,7 +3,7 @@
 > **Auto-generated** oleh `npm run docs:index` (`scripts/generate-indexes.mjs`). Jangan edit manual.
 > **Cara pakai:** Cari ID/topik amendemen di tabel ini, lalu baca **HANYA rentang barisnya** di `docs/AMENDMENTS.md` (jangan baca seluruh 200 KB file).
 
-- **Total entri:** 103 (dari `A1` sampai `A102`, total 2586 baris di `docs/AMENDMENTS.md`)
+- **Total entri:** 104 (dari `A1` sampai `A103`, total 2613 baris di `docs/AMENDMENTS.md`)
 
 | ID | Ringkasan | Baris di `docs/AMENDMENTS.md` |
 |---|---|---|
@@ -110,3 +110,4 @@
 | **A100** | Cache konfigurasi + picker overlay + Dashboard bertahap (26 November 2026) | L2524-L2546 |
 | **A101** | Batalkan request lama + saran batch lazy + attendance per halaman (26 November 2026) | L2547-L2567 |
 | **A102** | Perbaikan WA Citta AI (`inbox:0`) + pola perintah double-slash `//` anti-URL (5 Desember 2026) | L2568-L2586 |
+| **A103** | Penataan Sidebar Opsi 2, Label `Via Iklan` & `OTS`, dan Product Scope OTS/Scanner Opsi X (5 Desember 2026) | L2587-L2613 |

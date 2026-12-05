@@ -144,6 +144,7 @@ export function fromCheckinError(error: unknown): ScanOutcome {
     ORDER_NOT_FOUND: 'Order tidak ditemukan',
     ORDER_NOT_PAID: 'Check-in ditolak',
     NOT_SEMINAR_ORDER: 'Bukan seminar',
+    PRODUCT_SCOPE_MISMATCH: 'Beda produk',
     SESSION_INVALID: 'Sesi berakhir',
     USER_DISABLED: 'Akun nonaktif',
     FORBIDDEN: 'Tidak punya akses',

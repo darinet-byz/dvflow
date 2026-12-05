@@ -44,7 +44,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'actions', header: 'Aksi', minWidth: 160 },
 ]
 
-export function ProductStatusPage() {
+export function ProductStatusPage({ embedded = false }: { embedded?: boolean } = {}) {
   const session = useSession()
   const toast = useToast()
   const canEdit = hasPermission(session.profile, 'operasional.product_status')
@@ -131,10 +131,12 @@ export function ProductStatusPage() {
 
   return (
     <>
-      <PageHeader
-        title="Status Produk"
-        description="Status operasional semua produk. Pengiklan di kolom kedua sinkron dengan akses produk di Add Team."
-      />
+      {embedded ? null : (
+        <PageHeader
+          title="Status Produk"
+          description="Status operasional semua produk. Pengiklan di kolom kedua sinkron dengan akses produk di Add Team."
+        />
+      )}
 
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-2">

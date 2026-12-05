@@ -24,9 +24,20 @@ type SearchResult = {
   score: number
 }
 
-/** Halaman lapangan yang tidak muncul di sidebar tetap bisa dicari dari sini. */
-const EXTRA_ITEMS: NavItem[] = [
-  { label: 'Cari Peserta', path: '/cari-peserta', icon: 'search', keywords: ['cari peserta', 'manual', 'checkin', 'nama', 'no hp'] },
+/** Halaman lapangan dan menu akun di luar daftar grup sidebar tetap bisa dicari dari sini. */
+const EXTRA_ITEMS: Array<{ item: NavItem; section: string }> = [
+  {
+    item: { label: 'Cari Peserta', path: '/cari-peserta', icon: 'search', keywords: ['cari peserta', 'manual', 'checkin', 'nama', 'no hp'] },
+    section: 'Operasional Acara',
+  },
+  {
+    item: { label: 'Profil', path: '/profil', icon: 'user', keywords: ['profil', 'akun', 'ganti password', 'sandi'] },
+    section: 'Akun',
+  },
+  {
+    item: { label: 'Logout', path: '/logout', icon: 'log-out', keywords: ['logout', 'keluar', 'sign out'] },
+    section: 'Akun',
+  },
 ]
 
 function allItems(): SearchResult[] {
@@ -36,7 +47,7 @@ function allItems(): SearchResult[] {
       results.push({ item, section: section.title ?? 'Dashboard', score: 0 })
     }
   }
-  for (const item of EXTRA_ITEMS) results.push({ item, section: 'Acara', score: 0 })
+  for (const extra of EXTRA_ITEMS) results.push({ item: extra.item, section: extra.section, score: 0 })
   return results
 }
 

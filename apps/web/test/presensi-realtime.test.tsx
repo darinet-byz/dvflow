@@ -62,7 +62,7 @@ describe('A68: tab Presensi Acara', () => {
 
     const orderTab = await screen.findByRole('tab', { name: 'Berdasarkan Order' })
     expect(orderTab.getAttribute('aria-selected')).toBe('true')
-    expect(await screen.findByText(/Online 2 · OTS 1/)).toBeDefined()
+    expect(await screen.findByText(/Via Iklan 2 · OTS 1/)).toBeDefined()
     expect(queries.fetchPresensiPage).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'order', expect.anything())
     expect(queries.fetchPresensiSummary).toHaveBeenCalledWith(expect.anything(), 'order', expect.anything())
   })

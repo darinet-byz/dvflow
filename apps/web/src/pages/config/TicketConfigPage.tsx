@@ -73,7 +73,7 @@ function describeTicketScope(
   }
 }
 
-export function TicketConfigPage() {
+export function TicketConfigPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { profile } = useSession()
   const allProducts = hasAllProductAccess(profile)
   const [productCode, setProductCode] = useState(allProducts ? '*' : '')
@@ -195,9 +195,11 @@ export function TicketConfigPage() {
 
   return (
     <>
-      <PageHeader
-        title="Konfigurasi Barcode / Tiket"
-      />
+      {embedded ? null : (
+        <PageHeader
+          title="Konfigurasi Barcode / Tiket"
+        />
+      )}
       <Card>
         <form
           className="flex min-w-0 flex-col gap-3"

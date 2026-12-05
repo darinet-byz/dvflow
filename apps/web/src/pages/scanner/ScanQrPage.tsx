@@ -32,6 +32,7 @@ import { useQrScanner } from './useQrScanner'
 import { useScannerStick } from './useScannerStick'
 import { OtsDrawer } from './OtsDrawer'
 import { useFieldAppMode } from '../../lib/field-app'
+import { useProductScope } from '../../layout/ProductScope'
 
 /**
  * Scan QR (PRD §95–§98, 01 §14, 03 §9–§11).
@@ -52,6 +53,7 @@ type Candidate = {
   name: string | null
   phone: string | null
   app_status: string
+  product_code?: string | null
   product_name: string | null
   batch: string | null
   session: string | null
@@ -65,6 +67,7 @@ type Candidate = {
 
 export function ScanQrPage() {
   const { profile } = useSession()
+  const productScope = useProductScope()
   const toast = useToast()
   const { outcome, setOutcome, busy, runCheckin, playAudioFeedback, pendingTickets, confirmTickets, cancelTickets } =
     useCheckin()
@@ -125,6 +128,11 @@ export function ScanQrPage() {
           </div>
         }
       />
+      {productScope !== null && productScope.code !== '' ? (
+        <p className="mb-3 rounded-md border border-primary/25 bg-primary-soft px-3 py-2 text-[12px] text-ink">
+          Fokus produk aktif: <strong className="font-semibold text-primary">{productScope.selectedLabel}</strong> ({productScope.code}). Tiket milik produk lain akan ditolak saat scan.
+        </p>
+      ) : null}
       <TestQrModal open={showTestQr} onClose={() => setShowTestQr(false)} />
       <OtsDrawer open={showOts} onClose={() => setShowOts(false)} canDelete={hasPermission(profile, 'action.delete_master')} />
       <TicketQuantityModal
@@ -268,6 +276,8 @@ function CameraHelp({ failure, onRetry }: { failure: CameraFailure; onRetry: () 
  * (H09) — server yang memutuskan, bukan halaman ini.
  */
 export function ManualSearch({ onCheckin, busy }: { onCheckin: (orderId: string) => void; busy: boolean }) {
+  const productScope = useProductScope()
+  const scopedProductCode = productScope?.code ?? ''
   const [query, setQuery] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const debounced = useDebouncedValue(query)
@@ -276,9 +286,11 @@ export function ManualSearch({ onCheckin, busy }: { onCheckin: (orderId: string)
   const { data, loading, error } = useAsyncData(
     async () => {
       if (term === '') return { candidates: [] as Candidate[] }
-      return authorizedRequest<{ candidates: Candidate[] }>(`/api/scanner/search?q=${encodeURIComponent(term)}`)
+      const params = new URLSearchParams({ q: term })
+      if (scopedProductCode !== '') params.set('product_code', scopedProductCode)
+      return authorizedRequest<{ candidates: Candidate[] }>(`/api/scanner/search?${params.toString()}`)
     },
-    [term, refreshKey],
+    [term, refreshKey, scopedProductCode],
   )
 
   const candidates = data?.candidates ?? []
@@ -315,7 +327,12 @@ export function ManualSearch({ onCheckin, busy }: { onCheckin: (orderId: string)
             >
               <div className="min-w-0">
                 <p className="truncate text-[13px] font-semibold text-ink">{formatText(candidate.name)}</p>
-                <p className="font-mono text-[12px] text-ink-soft">Order {candidate.order_id}</p>
+                <p className="font-mono text-[12px] text-ink-soft">
+                  Order {candidate.order_id}
+                  {scopedProductCode === '' && (candidate.product_name ?? candidate.product_code)
+                    ? ` · ${candidate.product_name ?? candidate.product_code}`
+                    : ''}
+                </p>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <Badge tone={appStatusTone(candidate.app_status)}>{candidate.app_status}</Badge>
                   {candidate.quantity > 1 ? (
@@ -444,6 +461,8 @@ export type PendingTickets = {
 }
 
 export function useCheckin() {
+  const productScope = useProductScope()
+  const scopedProductCode = productScope?.code ?? ''
   const toast = useToast()
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null)
   const [busy, setBusy] = useState(false)
@@ -479,15 +498,24 @@ export function useCheckin() {
     async (orderId: string, source: 'qr' | 'manual', tickets?: number): Promise<void> => {
       setBusy(true)
       try {
+        const qrBody: Record<string, unknown> = {
+          ...(tickets === undefined ? {} : { tickets }),
+          ...(scopedProductCode !== '' ? { expected_product_code: scopedProductCode } : {}),
+        }
+        const manualBody: Record<string, unknown> = {
+          order_id: orderId,
+          ...(tickets === undefined ? {} : { tickets }),
+          ...(scopedProductCode !== '' ? { expected_product_code: scopedProductCode } : {}),
+        }
         const payload =
           source === 'qr'
             ? await authorizedRequest<CheckinResponse>(`/checkin/${encodeURIComponent(orderId)}`, {
                 method: 'POST',
-                ...(tickets === undefined ? {} : { body: { tickets } }),
+                ...(Object.keys(qrBody).length === 0 ? {} : { body: qrBody }),
               })
             : await authorizedRequest<CheckinResponse>('/api/scanner/manual-checkin', {
                 method: 'POST',
-                body: tickets === undefined ? { order_id: orderId } : { order_id: orderId, tickets },
+                body: manualBody,
               })
 
         if (payload.state === 'NEEDS_QUANTITY') {
@@ -523,7 +551,7 @@ export function useCheckin() {
         setBusy(false)
       }
     },
-    [toast],
+    [toast, scopedProductCode],
   )
 
   const confirmTickets = useCallback(

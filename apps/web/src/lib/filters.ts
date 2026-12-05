@@ -177,7 +177,7 @@ export function activeCommonFilters(filters: CommonFilters, labels: FilterLabels
   if (filters.dateFrom.trim() !== '' || filters.dateTo.trim() !== '') {
     chips.push({ key: DATE_RANGE_CHIP, label: `${labels.date ?? 'Tanggal'}: ${describeRange(filters.dateFrom, filters.dateTo)}` })
   }
-  push('source', 'Sumber: ', filters.source, filters.source === 'ots' ? 'OTS' : 'Online')
+  push('source', 'Sumber: ', filters.source, filters.source === 'ots' ? 'OTS' : 'Via Iklan')
   push('productCode', 'Produk: ', filters.productCode, labels.product ?? filters.productCode)
   push('advertiserCode', 'Pengiklan: ', filters.advertiserCode, labels.advertiser ?? filters.advertiserCode)
   push('eventType', 'Jenis: ', filters.eventType)

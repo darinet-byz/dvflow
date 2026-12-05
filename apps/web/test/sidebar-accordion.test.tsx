@@ -35,36 +35,37 @@ const { Sidebar } = await import('../src/layout/Sidebar')
 beforeEach(() => window.localStorage.clear())
 afterEach(cleanup)
 
-describe('Sidebar accordion (A47)', () => {
+describe('Sidebar accordion (A47/A103)', () => {
   it('Dashboard langsung terlihat; grup lain tertutup sampai diklik', () => {
     render(<MemoryRouter initialEntries={['/']}><Sidebar /></MemoryRouter>)
 
     expect(screen.getByText('Dashboard')).toBeTruthy()
-    const acara = screen.getByRole('button', { name: 'Acara' })
+    const acara = screen.getByRole('button', { name: 'Operasional Acara' })
     expect(acara.getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByText('Scan QR')).toBeNull()
 
     fireEvent.click(acara)
     expect(acara.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByText('Scan QR')).toBeTruthy()
-    expect(window.localStorage.getItem('dvflow.sidebar.open')).toBe('Acara')
+    expect(window.localStorage.getItem('dvflow.sidebar.open')).toBe('Operasional Acara')
   })
 
   it('membuka grup lain menutup grup sebelumnya', () => {
     render(<MemoryRouter initialEntries={['/']}><Sidebar /></MemoryRouter>)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Acara' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Operasional Acara' }))
     expect(screen.getByText('Scan QR')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Order' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Order & Transaksi' }))
     expect(screen.getByRole('link', { name: 'Order' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'OTS' })).toBeTruthy()
     expect(screen.queryByText('Scan QR')).toBeNull()
   })
 
   it('grup halaman aktif otomatis terbuka', async () => {
     render(<MemoryRouter initialEntries={['/performa']}><Sidebar /></MemoryRouter>)
     expect(await screen.findByText('Performa / Analitik')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Laporan & Pajak/ }).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('button', { name: /Iklan & Laporan/ }).getAttribute('aria-expanded')).toBe('true')
   })
 
   it('A55: anak menu accordion menjorok dengan garis pemandu, Dashboard tetap rata', () => {
@@ -73,7 +74,7 @@ describe('Sidebar accordion (A47)', () => {
     const dashboardList = screen.getByText('Dashboard').closest('li')!.parentElement!
     expect(dashboardList.className.split(/\s+/)).not.toContain('ml-2')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Acara' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Operasional Acara' }))
     const childList = screen.getByText('Scan QR').closest('li')!.parentElement!
     const childClasses = childList.className.split(/\s+/)
     expect(childClasses).toContain('ml-2')
@@ -93,7 +94,7 @@ describe('Sidebar accordion (A47)', () => {
     expect(activeClasses).toContain('bg-primary-soft')
     expect(activeClasses).toContain('text-ink')
 
-    const accordion = screen.getByRole('button', { name: 'Acara' })
+    const accordion = screen.getByRole('button', { name: 'Operasional Acara' })
     const accordionClasses = accordion.className.split(/\s+/)
     expect(accordionClasses).toContain('text-[12px]')
     expect(accordionClasses).toContain('text-ink')
@@ -106,5 +107,21 @@ describe('Sidebar accordion (A47)', () => {
     expect(inactiveClasses).toContain('text-[12px]')
     expect(inactiveClasses).toContain('text-ink')
     expect(inactiveClasses).toContain('hover:bg-primary/10')
+  })
+
+  it('A103: kartu profil footer membuka popover Profil & Ganti Password dan Logout', () => {
+    render(<MemoryRouter initialEntries={['/']}><Sidebar /></MemoryRouter>)
+
+    expect(screen.queryByRole('button', { name: 'Akun' })).toBeNull()
+    const trigger = screen.getByRole('button', { name: 'Menu akun' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+
+    fireEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('menuitem', { name: 'Profil & Ganti Password' })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Logout' })).toBeTruthy()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 })

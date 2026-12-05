@@ -37,9 +37,23 @@ describe('Pencarian menu global', () => {
     const input = screen.getByLabelText('Cari menu atau fitur')
     fireEvent.change(input, { target: { value: 'tiket' } })
 
-    expect(screen.getByText('Konfigurasi Barcode / Tiket')).toBeTruthy()
+    expect(screen.getByText('Zoom & Tiket')).toBeTruthy()
     // Role ini hanya boleh membuka config.tiket; menu lain tidak muncul.
     expect(screen.queryByText('Order')).toBeNull()
     expect(screen.queryByText('Dashboard')).toBeNull()
+  })
+
+  it('tetap dapat mencari Logout meskipun grup Akun dipindah ke footer profil', () => {
+    render(
+      <MemoryRouter>
+        <GlobalSearchDialog />
+      </MemoryRouter>,
+    )
+
+    open()
+    const input = screen.getByLabelText('Cari menu atau fitur')
+    fireEvent.change(input, { target: { value: 'logout' } })
+
+    expect(screen.getByText('Logout')).toBeTruthy()
   })
 })

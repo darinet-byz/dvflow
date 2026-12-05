@@ -24,6 +24,7 @@ export type ApiErrorCode =
   | 'ORDER_NOT_REFUNDED'
   | 'RESCHEDULE_NOT_ALLOWED'
   | 'NOT_SEMINAR_ORDER'
+  | 'PRODUCT_SCOPE_MISMATCH'
   | 'CODE_TAKEN'
   | 'IDENTIFIER_TAKEN'
   | 'NAME_TAKEN'
@@ -74,6 +75,7 @@ export const ERROR_CATALOG: Record<ApiErrorCode, { status: number; message: stri
     message: 'Reschedule tidak dapat dilakukan untuk order ini (hanya order Paid non-OTS dengan produk valid).',
   },
   NOT_SEMINAR_ORDER: { status: 409, message: 'Order ini bukan acara offline (Seminar Offline/Hybrid).' },
+  PRODUCT_SCOPE_MISMATCH: { status: 409, message: 'Tiket ini bukan untuk produk yang sedang dipilih.' },
   // 03 §12: konfigurasi.
   CODE_TAKEN: { status: 409, message: 'Kode sudah dipakai.' },
   IDENTIFIER_TAKEN: { status: 409, message: 'Identifier ini sudah punya rule aktif.' },

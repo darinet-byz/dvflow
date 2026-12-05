@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '../ui/cn'
 import { useSession } from '../lib/useSession'
 import { ROLE_LABELS, canAccessPath } from '../lib/roles'
@@ -38,13 +38,28 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const session = useSession()
   const productScope = useProductScope()
   const location = useLocation()
+  const navigate = useNavigate()
   const [openTitle, setOpenTitle] = useState<string | null>(() => readOpenSection())
+  const [accountOpen, setAccountOpen] = useState(false)
   const activeTitle = activeSectionTitle(location.pathname)
 
   // Halaman aktif selalu terlihat, termasuk saat pengguna membuka menu dari HP.
   useEffect(() => {
     if (activeTitle !== null) setOpenTitle(activeTitle)
   }, [activeTitle])
+
+  useEffect(() => {
+    setAccountOpen(false)
+  }, [location.pathname, location.hash])
+
+  useEffect(() => {
+    if (!accountOpen) return
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === 'Escape') setAccountOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [accountOpen])
 
   useEffect(() => {
     try {
@@ -137,14 +152,68 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       {session.profile === null ? null : (
-        <div className="flex items-center gap-2 rounded-md border border-line bg-card p-2.5">
-          <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-primary-soft text-[15px]">
-            {session.profile.avatar_emoji ?? session.profile.display_name.slice(0, 1).toUpperCase()}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-[12px] font-semibold text-ink">{session.profile.display_name}</p>
-            <p className="truncate text-[11px] text-ink-muted">{session.profile.role_name ?? ROLE_LABELS[session.profile.role] ?? session.profile.role}</p>
-          </div>
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="Menu akun"
+            aria-haspopup="menu"
+            aria-expanded={accountOpen}
+            onClick={() => setAccountOpen((open) => !open)}
+            className="flex w-full items-center gap-2 rounded-md border border-line bg-card p-2.5 text-left transition-colors hover:border-primary/40 hover:bg-soft"
+          >
+            <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-soft text-[15px]">
+              {session.profile.avatar_emoji ?? session.profile.display_name.slice(0, 1).toUpperCase()}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[12px] font-semibold text-ink">{session.profile.display_name}</p>
+              <p className="truncate text-[11px] text-ink-muted">{session.profile.role_name ?? ROLE_LABELS[session.profile.role] ?? session.profile.role}</p>
+            </div>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="none"
+              className={cn('h-4 w-4 shrink-0 text-ink-muted transition-transform duration-150', accountOpen && 'rotate-180')}
+            >
+              <path d="M6 12l4-4 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          {accountOpen ? (
+            <>
+              <div className="fixed inset-0 z-40" role="presentation" onClick={() => setAccountOpen(false)} />
+              <div
+                role="menu"
+                aria-label="Menu akun"
+                className="absolute bottom-full left-0 right-0 z-50 mb-1.5 overflow-hidden rounded-md border border-line bg-card shadow-app"
+              >
+                {canAccessPath(session.profile, '/profil') ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountOpen(false)
+                      navigate('/profil')
+                      onNavigate?.()
+                    }}
+                    className="block w-full px-3 py-2 text-left text-[12px] font-medium text-ink hover:bg-soft"
+                  >
+                    Profil &amp; Ganti Password
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAccountOpen(false)
+                    navigate('/logout')
+                    onNavigate?.()
+                  }}
+                  className="block w-full border-t border-line px-3 py-2 text-left text-[12px] font-medium text-danger hover:bg-soft"
+                >
+                  Logout
+                </button>
+              </div>
+            </>
+          ) : null}
         </div>
       )}
     </nav>
@@ -175,7 +244,7 @@ function NavItemList({
       )}
     >
       {items.map((item) => (
-        <li key={item.path}>
+        <li key={item.path} className={item.danger ? 'mt-1.5 border-t border-line pt-1.5' : undefined}>
           <NavItemLink item={item} onNavigate={onNavigate} />
         </li>
       ))}
@@ -201,7 +270,9 @@ function NavItemLink({
           isActive
             ? // A99: menu aktif lembut; aksen biru bold ada di nama produk.
               'bg-primary-soft text-ink'
-            : 'text-ink hover:bg-primary/10',
+            : item.danger
+              ? 'text-danger hover:bg-danger/10'
+              : 'text-ink hover:bg-primary/10',
         )
       }
     >

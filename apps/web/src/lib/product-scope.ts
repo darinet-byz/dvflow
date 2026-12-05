@@ -16,11 +16,14 @@ const FUTURE_TOLERANCE_MS = 5 * 60 * 1000
 
 export const PRODUCT_SCOPE_STORAGE_PREFIX = 'dvflow.productScope'
 
-/** Halaman data yang mengikuti produk terpilih. */
+/** Halaman data & operasional yang mengikuti produk terpilih. */
 export const PRODUCT_SCOPED_PATHS = new Set([
   '/',
   '/order',
   '/order-refund',
+  '/ots',
+  '/scan-qr',
+  '/cari-peserta',
   '/presensi',
   '/kalender',
   '/report-spend',

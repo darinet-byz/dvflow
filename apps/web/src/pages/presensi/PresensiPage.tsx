@@ -216,7 +216,7 @@ export function PresensiPage() {
 
 
   const todayRange = matchPreset(state.filters.dateFrom, state.filters.dateTo) === 'today'
-  const breakdown = `Online ${formatCount(summary.data?.sudah_hadir_online ?? 0)} · OTS ${formatCount(summary.data?.sudah_hadir_ots ?? 0)}`
+  const breakdown = `Via Iklan ${formatCount(summary.data?.sudah_hadir_online ?? 0)} · OTS ${formatCount(summary.data?.sudah_hadir_ots ?? 0)}`
 
   return (
     <>

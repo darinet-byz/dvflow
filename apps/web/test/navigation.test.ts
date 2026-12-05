@@ -9,46 +9,41 @@ import { flattenNavigation, NAV_SECTIONS } from '../src/layout/navigation'
  * diam-diam ke produksi.
  */
 describe('sidebar MVP (CLAUDE.md §5)', () => {
-  it('K02: nama, urutan, dan pengelompokan menu persis seperti dokumen', () => {
-    // A38: dikelompokkan per alur kerja; Dashboard berdiri sendiri tanpa judul.
+  it('K02: nama, urutan, dan pengelompokan menu persis seperti dokumen (A103 Opsi 2)', () => {
+    // A38/A103: dikelompokkan per alur kerja (5 grup accordion + Dashboard pinned);
+    // Profil & Logout dipindah ke popover kartu profil di footer sidebar.
     expect(NAV_SECTIONS.map((section) => section.title)).toEqual([
       undefined,
-      'Acara',
-      'Order',
-      'Status',
-      'Laporan & Pajak',
-      'Produk & Acara',
-      'Sistem',
-      'Akun',
+      'Order & Transaksi',
+      'Operasional Acara',
+      'Iklan & Laporan',
+      'Pengaturan Bisnis',
+      'Tim & Integrasi',
     ])
 
     expect(flattenNavigation().map((item) => item.label)).toEqual([
       'Dashboard',
-      'OTS',
-      'Scan QR',
-      'Presensi Acara',
-      'Kalender',
       'Order',
+      'OTS',
       'Order Refund',
       'Order Unmapped',
-      'Status Produk',
-      'Status Pengiklan',
+      'Template Follow Up',
+      'Kalender',
+      'Scan QR',
+      'Presensi Acara',
       'Report Spend Iklan',
       'Performa / Analitik',
       'Report Tax',
-      'Konfigurasi Tax',
-      'Konfigurasi Produk',
-      'Template Follow Up',
       'Product Name Generator',
-      'Konfigurasi Zoom',
-      'Konfigurasi Barcode / Tiket',
-      'Add Team',
+      'Status & Penugasan',
+      'Konfigurasi Produk',
+      'Zoom & Tiket',
+      'Konfigurasi Tax',
+      'Tim',
       'Konfigurasi Role',
       'API & Webhook',
-      'WA Admin Bot',
+      'WA Bot & Citta AI',
       'Reset Data',
-      'Profil',
-      'Logout',
     ])
   })
 

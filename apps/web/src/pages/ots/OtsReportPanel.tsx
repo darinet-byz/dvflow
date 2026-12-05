@@ -14,6 +14,7 @@ import { SuggestInput } from '../../ui/SuggestInput'
 import { DataTable, TableCell, TableRow, TableTotalRow, type TableColumn } from '../../ui/Table'
 import { DateRangeField } from '../shared/DateRangeField'
 import { OTS_METHOD_OPTIONS } from '../scanner/OtsDrawer'
+import { useProductScope } from '../../layout/ProductScope'
 
 type FilterState = {
   productCode: string
@@ -86,18 +87,22 @@ function initialFilters(): FilterState {
 }
 
 export function OtsReportPanel() {
+  const productScope = useProductScope()
+  const hasProductScope = productScope !== null
   const [filters, setFilters] = useState<FilterState>(initialFilters)
   const [selected, setSelected] = useState<OtsBatchRow | null>(null)
+  const effectiveProductCode = hasProductScope ? productScope.code : filters.productCode
+  const showProductColumn = effectiveProductCode === ''
   const references = useAsyncData<OtsReferenceData>(fetchOtsReferenceData, [])
-  const { batches: recentBatches } = useRecentBatches(filters.productCode, '')
+  const { batches: recentBatches } = useRecentBatches(effectiveProductCode, '')
   const city = useDebouncedValue(filters.city)
 
-  const appliedKey = JSON.stringify({ ...filters, city })
+  const appliedKey = JSON.stringify({ ...filters, productCode: effectiveProductCode, city })
   const { data, loading, error, reload } = useAsyncData<OtsFinanceReport>(() => {
     const params = new URLSearchParams()
     if (filters.from) params.set('from', filters.from)
     if (filters.to) params.set('to', filters.to)
-    if (filters.productCode) params.set('product_code', filters.productCode)
+    if (effectiveProductCode) params.set('product_code', effectiveProductCode)
     if (filters.batch.trim()) params.set('batch', filters.batch.trim())
     if (filters.session) params.set('session', filters.session)
     if (city.trim()) params.set('city', city.trim())
@@ -107,6 +112,10 @@ export function OtsReportPanel() {
 
   const products = references.data?.products ?? []
   const sessions = references.data?.sessions ?? []
+  const batchColumns = useMemo(
+    () => (showProductColumn ? BATCH_COLUMNS : BATCH_COLUMNS.filter((column) => column.key !== 'product')),
+    [showProductColumn],
+  )
   const batchOptions = recentBatches.map((item) => {
     const described = describeRecentBatch(item)
     return { value: item.batch, label: described.label, hint: described.hint }
@@ -135,20 +144,23 @@ export function OtsReportPanel() {
             to={filters.to}
             onChange={(range) => update({ from: range.from, to: range.to })}
           />
-          <Select
-            id="ots-report-product"
-            ariaLabel="Filter produk laporan OTS"
-            className="w-[190px]"
-            value={filters.productCode}
-            placeholder="Semua Produk"
-            options={products.map((product) => ({ value: product.code, label: `${product.code} — ${product.name}` }))}            onChange={(value) => update({ productCode: value })}
-          />
+          {hasProductScope ? null : (
+            <Select
+              id="ots-report-product"
+              ariaLabel="Filter produk laporan OTS"
+              className="w-[190px]"
+              value={filters.productCode}
+              placeholder="Semua Produk"
+              options={products.map((product) => ({ value: product.code, label: `${product.code} — ${product.name}` }))}
+              onChange={(value) => update({ productCode: value })}
+            />
+          )}
           <SuggestInput
             id="ots-report-batch"
             ariaLabel="Filter batch laporan OTS"
             className="w-[190px]"
             value={filters.batch}
-            placeholder={filters.productCode === '' ? 'Batch (pilih produk untuk saran)' : 'Batch'}
+            placeholder={effectiveProductCode === '' ? 'Batch (pilih produk untuk saran)' : 'Batch'}
             options={batchOptions}
             onChange={(value) => update({ batch: value })}
           />
@@ -215,12 +227,12 @@ export function OtsReportPanel() {
               <CardHeader title="Rekap per Batch" description="Klik baris untuk melihat rincian sesi dan kota." />
             </div>
             <DataTable
-              columns={BATCH_COLUMNS}
+              columns={batchColumns}
               exportConfig={{
                 filename: 'laporan-ots-batch',
-                columns: BATCH_COLUMNS.filter((column) => column.key !== 'actions'),
+                columns: batchColumns.filter((column) => column.key !== 'actions'),
                 loadRows: () => batchRows.map((row) => ({
-                  product: row.product_name ?? row.product_code ?? '-',
+                  ...(showProductColumn ? { product: row.product_name ?? row.product_code ?? '-' } : {}),
                   batch: row.batch ?? '-',
                   transactions: row.transactions,
                   tickets: row.tickets,
@@ -234,7 +246,7 @@ export function OtsReportPanel() {
             >
               {batchRows.map((row) => (
                 <TableRow key={`${row.product_code ?? ''}|${row.batch ?? ''}`}>
-                  <TableCell>{row.product_name ?? row.product_code ?? '-'}</TableCell>
+                  {showProductColumn ? <TableCell>{row.product_name ?? row.product_code ?? '-'}</TableCell> : null}
                   <TableCell>{row.batch ?? '-'}</TableCell>
                   <TableCell align="right">{formatCount(row.transactions)}</TableCell>
                   <TableCell align="right">{formatCount(row.tickets)}</TableCell>
@@ -250,7 +262,7 @@ export function OtsReportPanel() {
               ))}
               <TableTotalRow>
                 <TableCell>Total</TableCell>
-                <TableCell>{''}</TableCell>
+                {showProductColumn ? <TableCell>{''}</TableCell> : null}
                 <TableCell align="right">{formatCount(summary?.transactions ?? 0)}</TableCell>
                 <TableCell align="right">{formatCount(summary?.tickets ?? 0)}</TableCell>
                 <TableCell align="right">{formatMoney(summary?.gross_amount ?? 0)}</TableCell>

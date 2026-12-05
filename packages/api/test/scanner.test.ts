@@ -333,3 +333,81 @@ describe('Manual check-in (03 §11, H09)', () => {
     expect(state.attendanceEvents).toHaveLength(3)
   })
 })
+
+describe('Product Scope Scanner (A103 Opsi X)', () => {
+  it('pencarian manual menyaring kandidat sesuai product_code yang dipilih', async () => {
+    const { api, accessToken } = await setup({
+      orders: [
+        fakeOrder({ order_id: '800001', name: 'Dina', phone: '+628511', product_code: 'KM', product_name: 'Kuliner Masteri' }),
+        fakeOrder({ order_id: '800002', name: 'Dina Dua', phone: '+628522', product_code: 'MT', product_name: 'Master TikTok' }),
+      ],
+    })
+
+    const scoped = await api(
+      authed(accessToken, { method: 'GET', path: '/api/scanner/search?q=Dina&product_code=MT' }),
+    )
+    expect(scoped.status).toBe(200)
+    const scopedBody = await readBody<{ data: { candidates: Array<{ order_id: string; product_code: string | null }> } }>(scoped)
+    expect(scopedBody.data.candidates).toHaveLength(1)
+    expect(scopedBody.data.candidates[0]?.order_id).toBe('800002')
+    expect(scopedBody.data.candidates[0]?.product_code).toBe('MT')
+
+    // Tanpa product_code ("Semua Produk"), semua produk berizin tetap muncul.
+    const all = await api(
+      authed(accessToken, { method: 'GET', path: '/api/scanner/search?q=Dina' }),
+    )
+    expect((await readBody<{ data: { candidates: unknown[] } }>(all)).data.candidates).toHaveLength(2)
+  })
+
+  it('QR check-in menolak tiket milik produk lain saat expected_product_code aktif tanpa menulis presensi', async () => {
+    const { state, api, accessToken } = await setup({
+      orders: [
+        fakeOrder({ order_id: '800010', name: 'Eka', product_code: 'KM', product_name: 'Kuliner Masteri', quantity: 1 }),
+      ],
+    })
+
+    const mismatch = await api(
+      authed(accessToken, {
+        method: 'POST',
+        path: '/checkin/800010',
+        body: { expected_product_code: 'MT' },
+      }),
+    )
+    expect(mismatch.status).toBe(409)
+    const body = await readBody<{ ok: false; error: { code: string; message: string } }>(mismatch)
+    expect(body.error.code).toBe('PRODUCT_SCOPE_MISMATCH')
+    expect(body.error.message).toContain('KM')
+    expect(body.error.message).toContain('MT')
+    expect(state.attendanceEvents).toHaveLength(0)
+
+    // Produk sesuai -> berhasil.
+    const match = await api(
+      authed(accessToken, {
+        method: 'POST',
+        path: '/checkin/800010',
+        body: { expected_product_code: 'KM', tickets: 1 },
+      }),
+    )
+    expect(match.status).toBe(200)
+    expect(state.attendanceEvents).toHaveLength(1)
+  })
+
+  it('manual check-in juga menolak expected_product_code yang tidak cocok', async () => {
+    const { state, api, accessToken } = await setup({
+      orders: [
+        fakeOrder({ order_id: '800020', name: 'Fajar', product_code: 'KM', product_name: 'Kuliner Masteri', quantity: 1 }),
+      ],
+    })
+
+    const mismatch = await api(
+      authed(accessToken, {
+        method: 'POST',
+        path: '/api/scanner/manual-checkin',
+        body: { order_id: '800020', expected_product_code: 'MT' },
+      }),
+    )
+    expect(mismatch.status).toBe(409)
+    expect((await readBody<FailureBody>(mismatch)).error.code).toBe('PRODUCT_SCOPE_MISMATCH')
+    expect(state.attendanceEvents).toHaveLength(0)
+  })
+})

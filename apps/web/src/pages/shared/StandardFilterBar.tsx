@@ -74,7 +74,7 @@ export function StandardFilterBar<T extends CommonFilters>({
             className="w-[190px]"
             value={filters.source}
             onChange={(value) => update('source', value)}
-            options={[{ value: '', label: 'Semua Sumber' }, { value: 'orderonline', label: 'Online' }, { value: 'ots', label: 'OTS' }]}
+            options={[{ value: '', label: 'Semua Sumber' }, { value: 'orderonline', label: 'Via Iklan' }, { value: 'ots', label: 'OTS' }]}
           />
           <EventTypeFilter {...controls} />
           <SessionFilter {...controls} />

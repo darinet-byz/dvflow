@@ -1,4 +1,4 @@
-/** Sidebar: menu dikelompokkan per alur kerja atas permintaan pengguna (AMENDMENTS A10, A38). */
+/** Sidebar: menu dikelompokkan per alur kerja atas permintaan pengguna (AMENDMENTS A10, A38, A103). */
 export type NavItem = {
   label: string
   path: string
@@ -6,6 +6,8 @@ export type NavItem = {
   icon: string
   /** Kata kunci tambahan untuk pencarian menu global (mis. “tiket”, “laporan”). */
   keywords?: string[]
+  /** A103: penanda aksi destruktif (mis. Reset Data) agar dipisah secara visual di sidebar. */
+  danger?: boolean
 }
 
 export type NavSection = {
@@ -24,81 +26,67 @@ export const DASHBOARD_PATH = '/'
 export const LOGIN_PATH = '/login'
 
 export const NAV_SECTIONS: NavSection[] = [
-  // A38: Dashboard berdiri sendiri di paling atas, tanpa judul seksi.
+  // A38/A103: Dashboard berdiri sendiri di paling atas, tanpa judul seksi.
   {
     items: [
       { label: 'Dashboard', path: DASHBOARD_PATH, icon: 'layout-dashboard' },
-      // OTS kini menu utama tersendiri (permintaan pengguna 6 November 2026).
-      { label: 'OTS', path: '/ots', icon: 'clipboard-list', keywords: ['ots', 'bayar di lokasi', 'pendaftaran', 'registrasi', 'tiket'] },
     ],
   },
   {
-    title: 'Acara',
-    collapsible: true,
-    items: [
-      { label: 'Scan QR', path: OPERASIONAL_PATH, icon: 'scan-line', keywords: ['scan', 'kamera', 'checkin', 'tiket'] },
-      { label: 'Presensi Acara', path: '/presensi', icon: 'user-check', keywords: ['kehadiran', 'hadir', 'peserta', 'seminar', 'webinar'] },
-      { label: 'Kalender', path: '/kalender', icon: 'calendar-days', keywords: ['kalender', 'jadwal', 'seminar', 'webinar', 'workshop', 'event', 'iklan', 'deadline', 'tayang'] },
-    ],
-  },
-  {
-    title: 'Order',
+    title: 'Order & Transaksi',
     collapsible: true,
     items: [
       { label: 'Order', path: '/order', icon: 'receipt', keywords: ['pesanan', 'transaksi', 'order id'] },
+      // A103: OTS dipindah ke grup Order & Transaksi.
+      { label: 'OTS', path: '/ots', icon: 'clipboard-list', keywords: ['ots', 'bayar di lokasi', 'pendaftaran', 'registrasi', 'tiket'] },
       // A58: monitoring refund + pembatalan refund.
       { label: 'Order Refund', path: '/order-refund', icon: 'rotate-ccw', keywords: ['refund', 'pembatalan', 'uang kembali'] },
       { label: 'Order Unmapped', path: '/order-unmapped', icon: 'alert-circle', keywords: ['unmapped', 'tidak terpetakan', 'produk'] },
+      { label: 'Template Follow Up', path: '/template-follow-up', icon: 'message-circle', keywords: ['follow up', 'fu', 'whatsapp', 'wa', 'template', 'pesan'] },
     ],
   },
   {
-    title: 'Status',
+    title: 'Operasional Acara',
     collapsible: true,
     items: [
-      { label: 'Status Produk', path: '/status-produk', icon: 'package-check' },
-      { label: 'Status Pengiklan', path: '/status-advertiser', icon: 'badge-check' },
+      { label: 'Kalender', path: '/kalender', icon: 'calendar-days', keywords: ['kalender', 'jadwal', 'seminar', 'webinar', 'workshop', 'event', 'iklan', 'deadline', 'tayang'] },
+      { label: 'Scan QR', path: OPERASIONAL_PATH, icon: 'scan-line', keywords: ['scan', 'kamera', 'checkin', 'tiket'] },
+      { label: 'Presensi Acara', path: '/presensi', icon: 'user-check', keywords: ['kehadiran', 'hadir', 'peserta', 'seminar', 'webinar'] },
     ],
   },
   {
-    title: 'Laporan & Pajak',
+    title: 'Iklan & Laporan',
     collapsible: true,
     items: [
       { label: 'Report Spend Iklan', path: '/report-spend', icon: 'megaphone', keywords: ['laporan', 'iklan', 'spend', 'biaya', 'budget'] },
       // A46: performa per pengiklan (track record + perbandingan).
       { label: 'Performa / Analitik', path: '/performa', icon: 'trending-up', keywords: ['laporan', 'analitik', 'pengiklan', 'roi'] },
       { label: 'Report Tax', path: '/report-tax', icon: 'file-text', keywords: ['laporan', 'pajak', 'tax', 'fee'] },
+      { label: 'Product Name Generator', path: '/generator', icon: 'wand', keywords: ['generator', 'nama produk', 'kode produk'] },
+      // A103: gabungan Status Produk & Status Pengiklan dalam satu halaman bertab.
+      { label: 'Status & Penugasan', path: '/status', icon: 'package-check', keywords: ['status', 'status produk', 'status pengiklan', 'penugasan', 'advertiser', 'resign'] },
+    ],
+  },
+  {
+    title: 'Pengaturan Bisnis',
+    collapsible: true,
+    items: [
+      { label: 'Konfigurasi Produk', path: '/konfigurasi-produk', icon: 'package', keywords: ['produk', 'alias', 'kode'] },
+      // A103: gabungan Konfigurasi Zoom & Konfigurasi Barcode / Tiket.
+      { label: 'Zoom & Tiket', path: '/akses-peserta', icon: 'video', keywords: ['zoom', 'webinar', 'link', 'tiket', 'barcode', 'qr', 'seminar'] },
       { label: 'Konfigurasi Tax', path: '/konfigurasi-tax', icon: 'percent', keywords: ['pajak', 'fee', 'aturan'] },
     ],
   },
   {
-    title: 'Produk & Acara',
+    title: 'Tim & Integrasi',
     collapsible: true,
     items: [
-      { label: 'Konfigurasi Produk', path: '/konfigurasi-produk', icon: 'package', keywords: ['produk', 'alias', 'kode'] },
-      { label: 'Template Follow Up', path: '/template-follow-up', icon: 'message-circle', keywords: ['follow up', 'fu', 'whatsapp', 'wa', 'template', 'pesan'] },
-      { label: 'Product Name Generator', path: '/generator', icon: 'wand', keywords: ['generator', 'nama produk', 'kode produk'] },
-      { label: 'Konfigurasi Zoom', path: '/konfigurasi-zoom', icon: 'video', keywords: ['zoom', 'webinar', 'link'] },
-      { label: 'Konfigurasi Barcode / Tiket', path: '/konfigurasi-tiket', icon: 'qr-code', keywords: ['tiket', 'barcode', 'qr', 'seminar'] },
-    ],
-  },
-  {
-    title: 'Sistem',
-    collapsible: true,
-    items: [
-      { label: 'Add Team', path: '/add-team', icon: 'users', keywords: ['tim', 'anggota', 'user', 'akun'] },
+      { label: 'Tim', path: '/add-team', icon: 'users', keywords: ['add team', 'tim', 'anggota', 'user', 'akun'] },
       { label: 'Konfigurasi Role', path: '/konfigurasi-role', icon: 'shield', keywords: ['role', 'hak akses', 'permission'] },
       { label: 'API & Webhook', path: '/integrasi', icon: 'plug', keywords: ['api', 'webhook', 'integrasi', 'orderonline'] },
-      // Fitur 3.0: pengingat laporan iklan lewat grup WhatsApp (Fonnte).
-      { label: 'WA Admin Bot', path: '/wa-bot', icon: 'message-circle', keywords: ['whatsapp', 'wa', 'fonnte', 'pengingat', 'reminder', 'grup'] },
-      { label: 'Reset Data', path: '/reset-data', icon: 'trash-2', keywords: ['hapus', 'reset', 'bersihkan'] },
-    ],
-  },
-  {
-    title: 'Akun',
-    collapsible: true,
-    items: [
-      { label: 'Profil', path: '/profil', icon: 'user' },
-      { label: 'Logout', path: '/logout', icon: 'log-out' },
+      // Fitur 3.0 + A102: pengingat laporan iklan lewat grup WhatsApp (Fonnte) & WA Admin Citta AI.
+      { label: 'WA Bot & Citta AI', path: '/wa-bot', icon: 'message-circle', keywords: ['whatsapp', 'wa', 'fonnte', 'pengingat', 'reminder', 'grup', 'citta', 'ai', 'bot'] },
+      { label: 'Reset Data', path: '/reset-data', icon: 'trash-2', keywords: ['hapus', 'reset', 'bersihkan'], danger: true },
     ],
   },
 ]

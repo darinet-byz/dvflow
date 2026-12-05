@@ -29,7 +29,7 @@ export function DashboardPage() {
   const state = useFilterState({ ...EMPTY_COMMON_FILTERS, source: 'orderonline' }, { storageKey: 'dashboard' })
   const { lists } = useConfigLists()
 
-  const sourceLabel = state.applied.source === 'ots' ? 'OTS' : state.applied.source === 'orderonline' ? 'Online' : 'Semua sumber'
+  const sourceLabel = state.applied.source === 'ots' ? 'OTS' : state.applied.source === 'orderonline' ? 'Via Iklan' : 'Semua sumber'
 
   const appliedKey = JSON.stringify(state.applied)
   const { data, loading, error, reload } = useAsyncData(
@@ -62,7 +62,7 @@ export function DashboardPage() {
         clearAll={state.clearAll}
       />
 
-      <p className="mt-3 text-[13px] text-ink-soft">Menampilkan {sourceLabel}. Online adalah pendaftaran OrderOnline; atribusi iklan mengikuti filter pengiklan.</p>
+      <p className="mt-3 text-[13px] text-ink-soft">Menampilkan {sourceLabel}. Via Iklan adalah pendaftaran melalui form OrderOnline; atribusi iklan mengikuti filter pengiklan.</p>
       {state.applied.source === 'ots' ? <p className="mt-2 text-[13px] text-ink-soft">OTS dicatat setelah lunas dan langsung check-in. Rasio OTS bukan indikator performa iklan.</p> : null}
       {state.applied.advertiserCode ? <p className="mt-2 text-[13px] text-ink-soft">OTS tidak memiliki pengiklan, sehingga tidak masuk hasil filter pengiklan ini.</p> : null}
       <Card className="mt-4">
@@ -71,7 +71,7 @@ export function DashboardPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]"><thead><tr>{['Sumber', 'Transaksi Paid', 'Tiket Terjual', 'Omzet Gross', 'Tiket Hadir'].map(label => <th className="p-2" key={label}>{label}</th>)}</tr></thead>
               <tbody>{comparison.data.map((item, index) => <tr className="border-t border-line" key={index}>
-                <td className="p-2"><Link className="font-semibold text-primary underline" to={`/order?${new URLSearchParams({ ...state.applied, appStatus: 'Paid', source: index === 0 ? 'orderonline' : 'ots' })}`}>{index === 0 ? 'Online' : 'OTS'}</Link></td>
+                <td className="p-2"><Link className="font-semibold text-primary underline" to={`/order?${new URLSearchParams({ ...state.applied, appStatus: 'Paid', source: index === 0 ? 'orderonline' : 'ots' })}`}>{index === 0 ? 'Via Iklan' : 'OTS'}</Link></td>
                 <td className="p-2">{formatCount(item.paid)}</td><td className="p-2">{formatCount(item.paid_tickets ?? 0)}</td><td className="p-2">{formatMoney(item.gross_amount)}</td><td className="p-2">{formatCount(item.sudah_hadir)}</td>
               </tr>)}</tbody>
             </table>

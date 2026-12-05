@@ -45,7 +45,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'actions', header: 'Aksi', minWidth: 160 },
 ]
 
-export function AdvertiserStatusPage() {
+export function AdvertiserStatusPage({ embedded = false }: { embedded?: boolean } = {}) {
   const session = useSession()
   const toast = useToast()
   const canEdit = hasPermission(session.profile, 'operasional.advertiser_status') && hasAllProductAccess(session.profile)
@@ -142,10 +142,12 @@ export function AdvertiserStatusPage() {
 
   return (
     <>
-      <PageHeader
-        title="Status Pengiklan"
-        description="Status operasional semua pengiklan. Resign menutup akses akun login; data report/order tetap utuh."
-      />
+      {embedded ? null : (
+        <PageHeader
+          title="Status Pengiklan"
+          description="Status operasional semua pengiklan. Resign menutup akses akun login; data report/order tetap utuh."
+        />
+      )}
 
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-2">

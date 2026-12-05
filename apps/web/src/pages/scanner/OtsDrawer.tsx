@@ -15,6 +15,7 @@ import { Drawer, Modal } from '../../ui/Overlay'
 import { Pagination } from '../../ui/Pagination'
 import { useToast } from '../../ui/Toast'
 import { cn } from '../../ui/cn'
+import { useProductScope } from '../../layout/ProductScope'
 
 /**
  * Pendaftaran peserta OTS — bayar di lokasi seminar (A29, disederhanakan di A34).
@@ -119,6 +120,12 @@ export function describeEvent(event: Pick<OtsEvent, 'product_code' | 'product_na
     .join(' · ')
 }
 
+function describeEventSchedule(event: Pick<OtsEvent, 'batch' | 'session' | 'city'>): string {
+  return [event.batch ? `Batch ${event.batch}` : null, event.session, event.city]
+    .filter(Boolean)
+    .join(' · ') || '-'
+}
+
 function priceLabel(value: number, legacy: boolean): string {
   if (legacy) return `Tersimpan ${formatMoney(value)}`
   if (value % 1000 === 0) return `${value / 1000}rb`
@@ -169,16 +176,34 @@ export function OtsDrawer({ open, onClose, canDelete }: { open: boolean; onClose
 export function OtsPanel({ open, canDelete, mode = 'today', section = 'both' }: { open: boolean; canDelete: boolean; mode?: 'today' | 'all'; section?: 'both' | 'form' | 'history' }) {
   const toast = useToast()
   const desktop = !useIsPhone()
+  const productScope = useProductScope()
+  const hasProductScope = productScope !== null
+  const scopedProductCode = productScope?.code ?? ''
+  const isProductLocked = hasProductScope && scopedProductCode !== ''
   const [formOpen, setFormOpen] = useState(false)
   const [tab, setTab] = useState<'registration' | 'history'>('registration')
   const [showFilters, setShowFilters] = useState(false)
   const [listFilters, setListFilters] = useState(EMPTY_LIST_FILTERS)
-  const filterKey = JSON.stringify(listFilters)
+  const effectiveListProductCode = hasProductScope ? scopedProductCode : listFilters.product_code
+  const showProductDetail = effectiveListProductCode === ''
+  const filterKey = JSON.stringify({ ...listFilters, product_code: effectiveListProductCode })
   const [duplicates, setDuplicates] = useState<DuplicateCandidate[] | null>(null)
   const [editingOriginal, setEditingOriginal] = useState<OtsRow | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
-  const [context, setContext] = useState<OtsContext>(initialContext)
-  const [showContext, setShowContext] = useState(() => !isContextComplete(initialContext()))
+  const [context, setContext] = useState<OtsContext>(() => {
+    const saved = initialContext()
+    if (scopedProductCode !== '' && saved.productCode !== scopedProductCode) {
+      return { productCode: scopedProductCode, batch: '', session: '', city: '' }
+    }
+    return saved
+  })
+  const [showContext, setShowContext] = useState(() => {
+    const saved = initialContext()
+    const resolved = scopedProductCode !== '' && saved.productCode !== scopedProductCode
+      ? { productCode: scopedProductCode, batch: '', session: '', city: '' }
+      : saved
+    return !isContextComplete(resolved)
+  })
   const [pickerVersion, setPickerVersion] = useState(0)
   // `deskPrice` = harga meja yang diingat untuk peserta berikutnya. `unitPrice` bisa
   // berbeda saat mengedit OTS lama yang nominalnya di luar 4 preset.
@@ -223,7 +248,11 @@ export function OtsPanel({ open, canDelete, mode = 'today', section = 'both' }: 
         if (dateTo !== '') params.set('to', dateTo)
       }
       if (debouncedQuery.trim() !== '') params.set('q', debouncedQuery.trim())
-      for (const [key, value] of Object.entries(listFilters)) if (value) params.set(key, value)
+      for (const [key, value] of Object.entries(listFilters)) {
+        if (key === 'product_code') continue
+        if (value) params.set(key, value)
+      }
+      if (effectiveListProductCode !== '') params.set('product_code', effectiveListProductCode)
       params.set('page', String(page))
       params.set('pageSize', String(pageSize))
       return authorizedRequest<OtsListResponse>(`/api/ots?${params.toString()}`)
@@ -236,19 +265,28 @@ export function OtsPanel({ open, canDelete, mode = 'today', section = 'both' }: 
     setPage(1)
   }, [mode, debouncedQuery, dateFrom, dateTo, filterKey])
 
+  // A103: saat produk aktif berubah (termasuk di Field App HP), kunci produk form ke produk aktif.
+  useEffect(() => {
+    if (scopedProductCode === '' || editingId !== null) return
+    if (context.productCode === scopedProductCode) return
+    setContext({ productCode: scopedProductCode, batch: '', session: '', city: '' })
+    setShowContext(true)
+  }, [scopedProductCode, editingId, context.productCode])
+
   const products = references.data?.products ?? []
   const sessions = references.data?.sessions ?? []
-  const recentBatches = useRecentBatches(listFilters.product_code, '')
+  const recentBatches = useRecentBatches(effectiveListProductCode, '')
   const batchSuggestions = recentBatches.batches.map((batch) => {
     const described = describeRecentBatch(batch)
     return { value: batch.batch, label: described.label, hint: described.hint }
   })
   // A34: OTS hanya untuk seminar offline. Endpoint tetap mengembalikan Hybrid untuk
   // aplikasi lama; form baru menyaringnya supaya konteks tidak salah jenis acara.
-  const eventList = useMemo(
-    () => (events.data?.events ?? []).filter((event) => event.event_type === 'Seminar Offline'),
-    [events.data],
-  )
+  const eventList = useMemo(() => {
+    const seminarEvents = (events.data?.events ?? []).filter((event) => event.event_type === 'Seminar Offline')
+    if (!isProductLocked) return seminarEvents
+    return seminarEvents.filter((event) => event.product_code === scopedProductCode)
+  }, [events.data, isProductLocked, scopedProductCode])
   const productNames = useMemo(() => {
     const map = new Map<string, string>()
     for (const product of products) map.set(product.code, product.name)
@@ -259,15 +297,17 @@ export function OtsPanel({ open, canDelete, mode = 'today', section = 'both' }: 
   const pickerOptions = useMemo(() => [
     ...eventList.map((event) => ({
       value: `event|${event.key}`,
-      label: describeEvent(event),
+      label: isProductLocked ? describeEventSchedule(event) : describeEvent(event),
       group: 'Acara terakhir',
     })),
-    ...products.map((product) => ({
-      value: `product|${product.code}`,
-      label: `${product.code} — ${product.name}`,
-      group: 'Produk',
-    })),
-  ], [eventList, products])
+    ...(isProductLocked
+      ? []
+      : products.map((product) => ({
+          value: `product|${product.code}`,
+          label: `${product.code} — ${product.name}`,
+          group: 'Produk',
+        }))),
+  ], [eventList, isProductLocked, products])
 
   // Simpan konteks/harga/metode per perangkat supaya peserta berikutnya tidak mengisi ulang.
   useEffect(() => { store(STORAGE_CONTEXT, JSON.stringify(context)) }, [context])
@@ -470,7 +510,10 @@ export function OtsPanel({ open, canDelete, mode = 'today', section = 'both' }: 
   const totalRows = list.data?.total ?? rows.length
   const summary = list.data?.summary ?? EMPTY_SUMMARY
   const contextReady = isContextComplete(context)
-  const selectedProductName = context.productCode === '' ? '' : productNames.get(context.productCode) ?? context.productCode
+  const selectedProductName = context.productCode === ''
+    ? ''
+    : productNames.get(context.productCode)
+      ?? (isProductLocked && productScope?.code === context.productCode ? productScope.selectedLabel : context.productCode)
   const contextSummary = contextReady
     ? [selectedProductName, `Batch ${context.batch}`, context.session, context.city].filter(Boolean).join(' · ')
     : 'Acara meja belum lengkap'
@@ -493,18 +536,26 @@ export function OtsPanel({ open, canDelete, mode = 'today', section = 'both' }: 
 
         {showContext ? (
           <div className="mt-3 flex flex-col gap-2 border-t border-line pt-3">
-            <Combobox
-              key={pickerVersion}
-              id="ots-picker"
-              label="Cari produk atau acara"
-              value=""
-              options={pickerOptions}
-              onChange={choosePicker}
-              disabled={busy}
-              placeholder={references.loading ? 'Memuat produk…' : 'Ketik nama atau kode produk'}
-              emptyMessage="Tidak ada produk/acara yang cocok."
-              maxResults={10}
-            />
+            {!isProductLocked || eventList.length > 0 ? (
+              <Combobox
+                key={pickerVersion}
+                id="ots-picker"
+                label={isProductLocked ? 'Pilih acara terakhir' : 'Cari produk atau acara'}
+                value=""
+                options={pickerOptions}
+                onChange={choosePicker}
+                disabled={busy}
+                placeholder={
+                  isProductLocked
+                    ? 'Pilih batch, sesi, atau kota terakhir'
+                    : references.loading
+                      ? 'Memuat produk…'
+                      : 'Ketik nama atau kode produk'
+                }
+                emptyMessage={isProductLocked ? 'Tidak ada acara terakhir yang cocok.' : 'Tidak ada produk/acara yang cocok.'}
+                maxResults={10}
+              />
+            ) : null}
             {references.error ? <ErrorState message={references.error} action={<Button onClick={references.reload}>Coba lagi</Button>} /> : null}
             {events.error ? <p className="text-[11px] text-ink-soft">Daftar acara terakhir tidak dapat dimuat; pilih produk secara manual.</p> : null}
             <p className="text-[12px] text-ink">
@@ -512,7 +563,10 @@ export function OtsPanel({ open, canDelete, mode = 'today', section = 'both' }: 
               {context.productCode === '' ? (
                 <span className="text-ink-soft">belum dipilih</span>
               ) : (
-                <strong>{selectedProductName} <span className="font-normal text-ink-soft">({context.productCode})</span></strong>
+                <>
+                  <strong>{selectedProductName} <span className="font-normal text-ink-soft">({context.productCode})</span></strong>
+                  {isProductLocked ? <span className="ml-1.5 text-[11px] text-ink-soft">(mengikuti produk aktif)</span> : null}
+                </>
               )}
             </p>
             <TextInput
@@ -657,7 +711,12 @@ export function OtsPanel({ open, canDelete, mode = 'today', section = 'both' }: 
     <Button size="sm" disabled={busy} onClick={() => startEdit(row)}>Edit</Button>
     {canDelete ? <Button size="sm" variant="danger" disabled={busy} onClick={() => void remove(row)}>Hapus</Button> : null}
   </div>
-  const activeFilters = Object.values(listFilters).filter(Boolean).length + Number(!!dateFrom || !!dateTo)
+  const activeFilters = Object.entries(listFilters)
+    .filter(([key, value]) => !(hasProductScope && key === 'product_code') && Boolean(value))
+    .length + Number(!!dateFrom || !!dateTo)
+  const tableHeaders = showProductDetail
+    ? ['Waktu (WIB)', 'Order ID', 'Nama / HP', 'Produk', 'Acara', 'Tiket', 'Harga satuan', 'Total', 'Metode', 'Kehadiran', 'Petugas', 'Tindakan']
+    : ['Waktu (WIB)', 'Order ID', 'Nama / HP', 'Acara', 'Tiket', 'Harga satuan', 'Total', 'Metode', 'Kehadiran', 'Petugas', 'Tindakan']
   const history = (
     <section className="space-y-4" aria-label="Riwayat OTS">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -672,10 +731,12 @@ export function OtsPanel({ open, canDelete, mode = 'today', section = 'both' }: 
         {desktop || showFilters ? <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <TextInput id="ots-from" label="Dari tanggal (WIB)" type="date" value={dateFrom} onChange={setDateFrom} />
           <TextInput id="ots-to" label="Sampai tanggal (WIB)" type="date" value={dateTo} onChange={setDateTo} />
-          <Select id="ots-filter-product" label="Produk" value={listFilters.product_code} options={[{ value: '', label: 'Semua Produk' }, ...products.map(product => ({ value: product.code, label: `${product.code} — ${product.name}` }))]} onChange={value => setListFilters(current => ({ ...current, product_code: value }))} />
+          {hasProductScope ? null : (
+            <Select id="ots-filter-product" label="Produk" value={listFilters.product_code} options={[{ value: '', label: 'Semua Produk' }, ...products.map(product => ({ value: product.code, label: `${product.code} — ${product.name}` }))]} onChange={value => setListFilters(current => ({ ...current, product_code: value }))} />
+          )}
           <div>
             <label htmlFor="ots-filter-batch" className="mb-1 block text-[12px] font-semibold text-ink-soft">Batch</label>
-            <SuggestInput id="ots-filter-batch" ariaLabel="Filter batch" value={listFilters.batch} placeholder={listFilters.product_code === '' ? 'Pilih produk untuk saran' : 'Batch'} options={batchSuggestions} onChange={value => setListFilters(current => ({ ...current, batch: value }))} />
+            <SuggestInput id="ots-filter-batch" ariaLabel="Filter batch" value={listFilters.batch} placeholder={effectiveListProductCode === '' ? 'Pilih produk untuk saran' : 'Batch'} options={batchSuggestions} onChange={value => setListFilters(current => ({ ...current, batch: value }))} />
           </div>
           <Select id="ots-filter-session" label="Sesi" value={listFilters.session} options={[{ value: '', label: 'Semua Sesi' }, ...sessionOptions]} onChange={value => setListFilters(current => ({ ...current, session: value }))} />
           <TextInput id="ots-filter-city" label="Kota" value={listFilters.city} placeholder="Semua Kota" onChange={value => setListFilters(current => ({ ...current, city: value }))} />
@@ -685,17 +746,28 @@ export function OtsPanel({ open, canDelete, mode = 'today', section = 'both' }: 
       </> : <h3 className="font-semibold">OTS hari ini</h3>}
       {list.error ? <ErrorState message={list.error} action={<Button onClick={list.reload}>Coba lagi</Button>} /> : list.loading ? <SkeletonRows rows={3} /> : <>
         {!rows.length ? <p className="py-4 text-[13px] text-ink-soft">Belum ada transaksi OTS untuk filter ini.</p> : desktop && mode === 'all' ? <div className="overflow-x-auto">
-          <table className="w-full text-left text-[12px]"><thead><tr>{['Waktu (WIB)', 'Order ID', 'Nama / HP', 'Acara', 'Tiket', 'Harga satuan', 'Total', 'Metode', 'Kehadiran', 'Petugas', 'Tindakan'].map(label => <th className="whitespace-nowrap p-2" key={label}>{label}</th>)}</tr></thead><tbody>
+          <table className="w-full text-left text-[12px]"><thead><tr>{tableHeaders.map(label => <th className="whitespace-nowrap p-2" key={label}>{label}</th>)}</tr></thead><tbody>
             {rows.map(row => <tr key={row.order_id} className="border-t border-line align-top">
               <td className="p-2">{otsDate(row.created_at)}</td><td className="p-2">{row.order_id}</td><td className="p-2">{row.name}<br />{row.phone}</td>
-              <td className="min-w-[180px] p-2">{describeEvent({ ...row, product_code: row.product_code ?? '' })}</td><td className="p-2">{row.quantity ?? 1}</td>
+              {showProductDetail ? (
+                <td className="min-w-[140px] p-2">
+                  <span className="font-medium text-ink">{row.product_name ?? row.product_code ?? '-'}</span>
+                  {row.product_code && row.product_name ? <><br /><span className="font-mono text-[11px] text-ink-soft">{row.product_code}</span></> : null}
+                </td>
+              ) : null}
+              <td className="min-w-[150px] p-2">{describeEventSchedule(row)}</td><td className="p-2">{row.quantity ?? 1}</td>
               <td className="whitespace-nowrap p-2">{formatMoney(row.gross_amount / Math.max(1, row.quantity ?? 1))}</td><td className="whitespace-nowrap p-2">{formatMoney(row.gross_amount)}<br />{row.app_status}</td>
               <td className="p-2">{METHOD_LABEL[row.payment_method ?? ''] ?? '-'}</td><td className="p-2">{attendanceLabel(row)}</td><td className="p-2">{row.collected_by ?? '-'}</td><td className="p-2">{actions(row)}</td>
             </tr>)}
           </tbody></table>
         </div> : <ul className="space-y-3">{rows.map(row => <li key={row.order_id} className="rounded-md border border-line p-3">
           <p className="font-semibold">{row.name} <span className="text-[11px] text-ink-soft">{row.order_id}</span></p>
-          <p className="text-[12px]">{row.phone} - {describeEvent({ ...row, product_code: row.product_code ?? '' })}</p>
+          {showProductDetail ? (
+            <p className="mt-0.5 text-[11px] font-semibold text-primary">
+              Produk: {row.product_name ?? row.product_code ?? '-'}{row.product_code && row.product_name ? ` (${row.product_code})` : ''}
+            </p>
+          ) : null}
+          <p className="text-[12px]">{row.phone} - {describeEventSchedule(row)}</p>
           <p className="my-2 text-[13px] font-semibold">{row.quantity ?? 1} tiket - {formatMoney(row.gross_amount)} - {attendanceLabel(row)}</p>
           <p className="mb-2 text-[11px] text-ink-soft">{METHOD_LABEL[row.payment_method ?? '']} - {otsDate(row.created_at)} - {row.collected_by ?? '-'}</p>
           {actions(row)}
@@ -727,8 +799,8 @@ export function OtsPanel({ open, canDelete, mode = 'today', section = 'both' }: 
       <Button variant="primary" loading={busy} onClick={() => void save(true)}>Tetap buat OTS baru</Button>
     </>}>
       <p>Nomor yang sama bisa digunakan beberapa peserta. Periksa transaksi berikut sebelum melanjutkan.</p>
-      <ul className="my-3 space-y-2">{duplicates?.map(row => <li key={row.order_id}><strong>{row.order_id}</strong> - {row.source === 'ots' ? 'OTS' : 'Online'} - {row.name} - {row.app_status} - {row.quantity} tiket</li>)}</ul>
-      <p>Order lama tidak berubah. OTS menjadi transaksi terpisah; order Online Pending tetap dihitung sebagai lead Online.</p>
+      <ul className="my-3 space-y-2">{duplicates?.map(row => <li key={row.order_id}><strong>{row.order_id}</strong> - {row.source === 'ots' ? 'OTS' : 'Via Iklan'} - {row.name} - {row.app_status} - {row.quantity} tiket</li>)}</ul>
+      <p>Order lama tidak berubah. OTS menjadi transaksi terpisah; order Via Iklan Pending tetap dihitung sebagai lead Via Iklan.</p>
     </Modal>
   </>
 }

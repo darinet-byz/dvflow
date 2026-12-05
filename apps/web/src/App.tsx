@@ -1,8 +1,7 @@
 import { TeamPage } from './pages/team/TeamPage'
 import { IntegrationsPage } from './pages/config/IntegrationsPage'
 import { WaBotPage } from './pages/wa-bot/WaBotPage'
-import { ZoomPage } from './pages/config/ZoomPage'
-import { TicketConfigPage } from './pages/config/TicketConfigPage'
+import { AccessConfigHubPage } from './pages/config/AccessConfigHubPage'
 import { canAccessPath, PATH_PERMISSION_MAP } from './lib/roles'
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
@@ -24,8 +23,7 @@ import { ProfilePage } from './pages/profile/ProfilePage'
 import { ReportTaxPage } from './pages/report-tax/ReportTaxPage'
 import { ReportSpendPage } from './pages/report-spend/ReportSpendPage'
 import { PerformancePage } from './pages/performance/PerformancePage'
-import { ProductStatusPage } from './pages/status/ProductStatusPage'
-import { AdvertiserStatusPage } from './pages/status/AdvertiserStatusPage'
+import { StatusHubPage } from './pages/status/StatusHubPage'
 import { ScanQrPage } from './pages/scanner/ScanQrPage'
 import { OrderPage } from './pages/order/OrderPage'
 import { OrderRefundPage } from './pages/refund/OrderRefundPage'
@@ -99,12 +97,16 @@ export function App() {
           <Route path="/performa" element={<RoleGuard path="/performa"><PerformancePage /></RoleGuard>} />
           {/* A59: Resume Batch dilebur ke Dashboard; URL lama diarahkan. */}
           <Route path="/resume-batch" element={<Navigate to={DASHBOARD_PATH} replace />} />
-          <Route path="/status-produk" element={<RoleGuard path="/status-produk"><ProductStatusPage /></RoleGuard>} />
-          <Route path="/status-advertiser" element={<RoleGuard path="/status-advertiser"><AdvertiserStatusPage /></RoleGuard>} />
+          {/* A103: Status Produk & Pengiklan digabung bertab; URL lama tetap diarahkan. */}
+          <Route path="/status" element={<RoleGuard path="/status"><StatusHubPage /></RoleGuard>} />
+          <Route path="/status-produk" element={<Navigate to="/status?tab=produk" replace />} />
+          <Route path="/status-advertiser" element={<Navigate to="/status?tab=advertiser" replace />} />
           <Route path="/generator" element={<GeneratorPage />} />
           <Route path="/add-team" element={<RoleGuard path="/add-team"><TeamPage /></RoleGuard>} />
-          <Route path="/konfigurasi-zoom" element={<ZoomPage />} />
-          <Route path="/konfigurasi-tiket" element={<TicketConfigPage />} />
+          {/* A103: Konfigurasi Zoom & Barcode/Tiket digabung bertab; URL lama tetap diarahkan. */}
+          <Route path="/akses-peserta" element={<RoleGuard path="/akses-peserta"><AccessConfigHubPage /></RoleGuard>} />
+          <Route path="/konfigurasi-zoom" element={<Navigate to="/akses-peserta?tab=zoom" replace />} />
+          <Route path="/konfigurasi-tiket" element={<Navigate to="/akses-peserta?tab=tiket" replace />} />
           <Route path="/integrasi" element={<RoleGuard path="/integrasi"><IntegrationsPage /></RoleGuard>} />
           <Route path="/wa-bot" element={<RoleGuard path="/wa-bot"><WaBotPage /></RoleGuard>} />
           <Route path="/konfigurasi-role" element={<RoleGuard path="/konfigurasi-role"><RoleConfigPage /></RoleGuard>} />

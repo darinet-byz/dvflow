@@ -85,7 +85,7 @@ function describeWebinarScope(
   }
 }
 
-export function ZoomPage() {
+export function ZoomPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { profile } = useSession()
   const allProducts = hasAllProductAccess(profile)
   const [productCode, setProductCode] = useState(allProducts ? '*' : '')
@@ -222,9 +222,11 @@ export function ZoomPage() {
 
   return (
     <>
-      <PageHeader
-        title="Konfigurasi Zoom"
-      />
+      {embedded ? null : (
+        <PageHeader
+          title="Konfigurasi Zoom"
+        />
+      )}
       <Card>
         <form
           className="flex min-w-0 flex-col gap-3"

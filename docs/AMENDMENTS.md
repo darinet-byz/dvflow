@@ -2583,3 +2583,30 @@ Laporan pengguna: Citta AI tidak merespon sama sekali ketika dipanggil dari chat
 - API: modul baru `packages/api/src/ai/webhook.ts` (`parseFonntePayload`, `normalizeWebhookId`, `normalizeWebhookTimestamp`, `parseAiCommand`, `dedupeKeyFor`); update `packages/api/src/ai/handlers.ts`.
 - Web: sinkronisasi teks panduan & label perintah `//add`, `//delete`, `//ya`, `//batal` di `apps/web/src/pages/wa-bot/AiCittaSection.tsx` & `ProductSection.tsx`.
 - Tes: update & perluasan `packages/api/test/ai-citta.test.ts` (24 kasus) dan `apps/web/test/wa-bot.test.tsx` (10 kasus).
+
+## A103 - Penataan Sidebar Opsi 2, Label `Via Iklan` & `OTS`, dan Product Scope OTS/Scanner Opsi X (5 Desember 2026)
+
+Pengguna meminta perapihan pengelompokan menu sidebar yang sebelumnya tumpang tindih (8 grup / 23 item), penyeragaman label sumber order `"Online"` agar tidak rancu dengan jenis acara `Webinar Online` / `Seminar Offline`, serta penyelarasan menu OTS, Cari Peserta, dan Scan QR terhadap Global Product Scope (`A97`–`A99`) sehingga tidak ada filter produk ganda dan tiket lintas produk tidak salah di-scan.
+
+### Keputusan
+
+- **Sidebar Opsi 2 (Gabung Tab, Ramping):** Disusun ulang menjadi **Dashboard** (pinned) + **5 grup accordion** (**Order & Transaksi**, **Operasional Acara**, **Iklan & Laporan**, **Pengaturan Bisnis**, **Tim & Integrasi**) + **footer kartu profil interaktif** (popover `Profil & Ganti Password` & `Logout`, menghapus grup `Akun`).
+  - `OTS` (`/ots`) dipindah ke grup **Order & Transaksi** bersama `Order`, `Order Refund`, `Order Unmapped`, dan `Template Follow Up`.
+  - `Status Produk` + `Status Pengiklan` digabung menjadi **`Status & Penugasan`** (`/status?tab=produk|advertiser`); `Konfigurasi Zoom` + `Konfigurasi Barcode / Tiket` digabung menjadi **`Zoom & Tiket`** (`/akses-peserta?tab=zoom|tiket`). Keempat URL lama (`/status-produk`, `/status-advertiser`, `/konfigurasi-zoom`, `/konfigurasi-tiket`) diarahkan otomatis via `<Navigate replace />`; hak akses per tab tetap mengikuti permission key RBAC masing-masing tanpa mengubah DB.
+  - Label `Add Team` → `Tim`, `WA Admin Bot` → `WA Bot & Citta AI`, `Reset Data` diberi pemisah visual halus (`danger: true`), dan `Profil`/`Logout` tetap tersedia di Global Search (`Ctrl+K`).
+- **Label Sumber Order (`Via Iklan` vs `OTS`):** Seluruh label UI untuk `source = 'orderonline'` diubah dari `"Online"` menjadi **`"Via Iklan"`** (Dashboard, Filter Bersama, Chip Filter, breakdown Presensi, dan modal duplikat OTS). Nilai internal database (`'orderonline'`/`'ots'`) tidak diubah.
+- **Product Scope OTS, Cari Peserta, & Scan QR — Opsi X:**
+  - `/ots`, `/scan-qr`, dan `/cari-peserta` masuk `PRODUCT_SCOPED_PATHS`.
+  - Dropdown filter produk lokal di **Transaksi OTS** (`#ots-filter-product`) dan **Laporan OTS** (`#ots-report-product`) dihapus saat berada dalam `ProductScopeProvider` (selalu mengikuti `scope.code` global).
+  - Saat 1 produk spesifik aktif (`scope.code !== ''`): form Pendaftaran OTS otomatis mengunci produk ke `scope.code` (tanpa Combobox pilih produk); tabel Transaksi & Laporan OTS meringkas tampilan tanpa mengulang nama produk secara redundan.
+  - Saat **"Semua Produk"** aktif (`scope.code === ''`): tabel/kartu Transaksi OTS dan Rekap per Batch Laporan OTS menampilkan kolom/detail **Produk** secara eksplisit; form Pendaftaran OTS tetap menampilkan Combobox pilih produk.
+  - **Opsi X untuk Scanner & Cari Peserta:** `GET /api/scanner/search` mendukung query opsional `product_code` (dalam batas `allowed_product_codes` user) saat produk spesifik aktif; `POST /checkin/:orderId` dan `POST /api/scanner/manual-checkin` memvalidasi `expected_product_code` opsional sebelum RPC check-in — bila tiket milik produk lain, tolak dengan `409 PRODUCT_SCOPE_MISMATCH` dan pesan jelas tanpa mencatat presensi. Saat **"Semua Produk"**, menerima semua produk berizin.
+- Tanpa migrasi database (`schema_version` tetap **96**).
+
+### Implementasi
+
+- Navigasi & Hub Bertab: `apps/web/src/layout/navigation.ts`, `Sidebar.tsx`, `GlobalSearch.tsx`, `apps/web/src/lib/roles.ts`, `apps/web/src/App.tsx`, `apps/web/src/pages/status/StatusHubPage.tsx` (baru), `ProductStatusPage.tsx`, `AdvertiserStatusPage.tsx`, `apps/web/src/pages/config/AccessConfigHubPage.tsx` (baru), `ZoomPage.tsx`, `TicketConfigPage.tsx`.
+- Label `Via Iklan` & `OTS`: `StandardFilterBar.tsx`, `filters.ts`, `DashboardPage.tsx`, `PresensiPage.tsx`, `OtsDrawer.tsx`.
+- Product Scope OTS & Scanner (Opsi X): `apps/web/src/lib/product-scope.ts`, `apps/web/src/pages/scanner/OtsDrawer.tsx`, `apps/web/src/pages/ots/OtsReportPanel.tsx`, `apps/web/src/pages/scanner/ScanQrPage.tsx`, `apps/web/src/pages/scanner/scan-feedback.ts`, `packages/api/src/http/errors.ts`, `packages/api/src/scanner/handlers.ts`, `packages/api/src/participant/handlers.ts`.
+- Tes: `apps/web/test/nav-hub-ots-scope.test.tsx` (baru), update `navigation.test.ts`, `sidebar-accordion.test.tsx`, `global-search.test.tsx`, `dashboard-finance.test.tsx`, `product-scope.test.tsx`, `team-zoom.test.tsx`, dan `packages/api/test/scanner.test.ts`.
+

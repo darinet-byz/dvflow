@@ -1,10 +1,10 @@
-import { SCANNER_SEARCH_LIMIT } from '@dvflow/shared'
+import { normalizeCode, SCANNER_SEARCH_LIMIT } from '@dvflow/shared'
 import { ApiFailure } from '../http/errors'
 import { buildIlikeOrFilter, sanitizeSearchTerm } from '../http/postgrest-filter'
 import { ok, readJsonObject, readString } from '../http/response'
 import type { Db } from '../db/types'
 import type { RouteContext } from '../router'
-import { requirePermission, productAccess, productFilter } from '../permissions'
+import { allowsProduct, requirePermission, productAccess, productFilter } from '../permissions'
 import { checkinSeminar } from '../participant/handlers'
 
 /**
@@ -20,6 +20,7 @@ export type ScannerCandidate = {
   name: string | null
   phone: string | null
   app_status: string
+  product_code?: string | null
   product_name: string | null
   batch: string | null
   session: string | null
@@ -37,6 +38,7 @@ type OrderSearchRow = {
   name: string | null
   phone: string | null
   app_status: string
+  product_code?: string | null
   product_name: string | null
   /** Nilai asal, dipakai sebagai fallback untuk data/fixture lama. */
   batch: string | null
@@ -75,15 +77,25 @@ export async function scannerSearch(context: RouteContext): Promise<Response> {
     return ok({ query: raw, candidates: [], checked_in_lookup: false })
   }
 
+  // A103: filter opsional sesuai Product Scope aktif di UI (tetap dalam batas izin produk user).
+  const rawProductCode = context.url.searchParams.get('product_code')
+  const requestedProduct = rawProductCode ? normalizeCode(rawProductCode) : ''
+  if (requestedProduct !== '' && !allowsProduct(access, requestedProduct)) {
+    return ok({ query: raw, candidates: [] })
+  }
+  const scopeFilter = requestedProduct !== ''
+    ? { product_code: `eq.${requestedProduct}` }
+    : productFilter(access)
+
   const rows = await context.db.selectRows<OrderSearchRow>(
     'orders',
     {
-      ...productFilter(access),
+      ...scopeFilter,
       // Hybrid juga punya jalur check-in di lokasi (A14).
       event_type: 'in.("Seminar Offline","Hybrid")',
       or: buildIlikeOrFilter(['order_id', 'name', 'phone'], term),
     },
-    'order_id,name,phone,app_status,product_name,batch,session,city,effective_batch,effective_session,effective_city,quantity',
+    'order_id,name,phone,app_status,product_code,product_name,batch,session,city,effective_batch,effective_session,effective_city,quantity',
   )
 
   const ranked = rankCandidates(rows, term).slice(0, SCANNER_SEARCH_LIMIT)
@@ -103,6 +115,7 @@ export async function scannerSearch(context: RouteContext): Promise<Response> {
         name: row.name,
         phone: row.phone,
         app_status: row.app_status,
+        product_code: row.product_code ?? null,
         product_name: row.product_name,
         batch: row.effective_batch ?? row.batch,
         session: row.effective_session ?? row.session,
@@ -133,10 +146,12 @@ export async function scannerManualCheckin(context: RouteContext): Promise<Respo
   }
 
   const tickets = body['tickets']
+  const expectedProductCode = readString(body, 'expected_product_code')
   return checkinSeminar(context, {
     orderId: orderId.trim(),
     source: 'seminar_manual',
     tickets: typeof tickets === 'number' && Number.isInteger(tickets) ? tickets : null,
+    expectedProductCode,
   })
 }
 
