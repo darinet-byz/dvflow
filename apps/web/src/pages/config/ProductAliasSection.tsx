@@ -134,19 +134,19 @@ export function ProductAliasSection({ configVersion = 0 }: { configVersion?: num
     <Card>
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 className="text-[16px] font-bold text-ink">Daftar Alias Produk</h2>
             <p className="text-[12px] text-ink-muted">
               Peta nama produk checkout OrderOnline ke format resmi DVFLOW. Order baru otomatis tervalidasi; klik Sinkronisasikan Order untuk memetakan order unmapped lama.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-nowrap items-center gap-2">
             {canSyncUnmapped ? (
-              <Button variant="secondary" loading={syncing} disabled={busy} onClick={() => void handleSyncUnmapped()}>
+              <Button variant="primary" className="whitespace-nowrap" loading={syncing} disabled={busy} onClick={() => void handleSyncUnmapped()}>
                 Sinkronisasikan Order
               </Button>
             ) : null}
-            <Button variant="primary" disabled={syncing} onClick={() => setModalOpen(true)}>
+            <Button variant="primary" className="whitespace-nowrap" disabled={syncing} onClick={() => setModalOpen(true)}>
               + Tambah Alias Baru
             </Button>
           </div>
