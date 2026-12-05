@@ -14,6 +14,10 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p functions/tsconfig.json",
     "test": "npm run test --workspaces --if-present",
+    "test:quiet": "npm run test --workspaces --if-present -- --reporter=dot",
+    "docs:index": "node scripts/generate-indexes.mjs",
+    "docs:index:check": "node scripts/generate-indexes.mjs --check",
+    "gate": "npm run typecheck && npm run lint && npm run test:quiet && npm run build && npm run docs:index:check",
     "test:db": "supabase test db",
     "test:integration": "npm -w @dvflow/api run test:integration",
     "test:rbac:db": "node scripts/test-rbac-db.mjs",

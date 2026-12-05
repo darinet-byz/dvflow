@@ -3,32 +3,21 @@
 Internal operational dashboard untuk OrderOnline: webhook ingestion, Master Order, konfigurasi
 produk/tax, presensi webinar & seminar, scanner QR, dan reporting.
 
-## Dokumen sumber (urutan baca)
+## Dokumen sumber & alur baca
 
-1. `docs/PRD.md`
-2. `docs/Blueprint.md`
-3. `docs/UI-UX-Design-Guideline-OrderOnline-App.md`
-4. `docs/Reference-Webhook-Order-From-Checkout-Form` (sample payload, bukan kontrak)
-5. `docs/Reference-Webhook-Order-Form-Storefront` (sample payload, bukan kontrak)
-6. `docs/00-AI-AGENT-BUILD-CONSTITUTION.md`
-7. `docs/01-IMPLEMENTATION-DECISIONS.md`
-8. `docs/02-DATABASE-SCHEMA-AND-DATA-DICTIONARY.md`
-9. `docs/03-WORKER-API-CONTRACT.md`
-10. `docs/04-RBAC-AUTH-AND-SECURITY.md`
-11. `docs/05-EDGE-CASES-AND-ACCEPTANCE-TESTS.md`
-12. `docs/06-DEPLOYMENT-ENV-AND-BUILD-RUNBOOK.md`
+- **Untuk AI Coding Agent (WAJIB, jangan baca seluruh dokumen sekaligus):** mulai dari [`AGENTS.md`](AGENTS.md) → [`docs/INDEX.md`](docs/INDEX.md) → [`docs/APP-MAP.md`](docs/APP-MAP.md), lalu gunakan indeks cepat (`docs/SCHEMA-CURRENT-INDEX.md`, `docs/AMENDMENTS-INDEX.md`, `docs/DECISIONS-LOCKED.md`) secara *on-demand*.
+- **Status live, blocker aktif, & log rilis:** [`STATE.md`](STATE.md).
+- **Hirarki kebenaran:** `docs/AMENDMENTS.md` (`A1`–`A101`, buka rentang barisnya lewat `docs/AMENDMENTS-INDEX.md`) mengikat dan menggantikan klausul lama yang diamendemen; semua aturan lain tetap tunduk pada kontrak di bawah ini (`PRD`, `Blueprint`, `UI-UX-Design-Guideline`, `docs/00`–`06`). Kalau kode berbeda dari dokumen sumber **dan** tidak tercantum di `AMENDMENTS.md`, kode itu yang salah.
 
-**Wajib dibaca sebelum menyentuh kode:** `docs/AMENDMENTS.md` — daftar deviasi terkunci dari
-dokumen di atas (algoritma password, kolom kredensial, claim JWT, objek database tambahan) plus
-`VA-1`, daftar yang masih kurang pada pemetaan payload webhook.
-Kalau kode berbeda dari dokumen sumber **dan** tidak tercantum di sana, kode itu yang salah.
-
-**Cara melanjutkan pekerjaan:** `STATE.md` — status tiap fase, keputusan yang sudah dikunci,
-blocker, dan langkah berikutnya.
+Daftar kontrak lengkap (rujukan *on-demand*):
+1. `docs/PRD.md`, `docs/Blueprint.md`, `docs/UI-UX-Design-Guideline-OrderOnline-App.md`
+2. `docs/Reference-Webhook-Order-From-Checkout-Form` & `docs/Reference-Webhook-Order-Form-Storefront` (sample payload, bukan kontrak)
+3. `docs/00-AI-AGENT-BUILD-CONSTITUTION.md` s.d. `docs/06-DEPLOYMENT-ENV-AND-BUILD-RUNBOOK.md`
+4. `docs/Fitur-2.0/` & `docs/Fitur 3.0 (WA Admin Bot)/`
 
 ## Aturan bisnis yang tidak boleh dilanggar
 
-Lihat `CLAUDE.md §4`. Ringkas: `1 Order ID = 1 Master Order`, mapping status persis
+Lihat `AGENTS.md §2` dan `docs/DECISIONS-LOCKED.md`. Ringkas: `1 Order ID = 1 Master Order`, mapping status persis
 (`pending→Pending`, `processing/complete→Paid`, `cancelled→Cancelled`, status tak dikenal → 422),
 tidak ada konfigurasi yang di-hardcode, presensi row-based di `attendance_events`, retensi
 attendance 30 hari tanpa menghapus Master Order, akses peserta hanya untuk Order ID yang Paid,
@@ -40,13 +29,14 @@ dan QR dibuat client-side.
 packages/shared/   aturan bisnis murni (nol dependensi runtime) — diuji tanpa infrastruktur
 packages/api/      handler HTTP (Request → Response); dipakai Worker maupun Pages Functions
 apps/worker/       entry Cloudflare Worker (dipakai saat domain sendiri sudah aktif)
-apps/web/          React + Tailwind: aplikasi admin + skrip QR halaman peserta
+apps/wa-cron/      Cloudflare Worker terpisah untuk trigger cron WA Admin Bot (Fitur 3.0)
+apps/web/          React + Tailwind: aplikasi admin + field app + skrip QR halaman peserta
 functions/         jembatan Pages Functions ke packages/api (satu origin dengan frontend)
 supabase/          migrations, seed.sql, dan tests/ (pgTAP: RLS, idempotensi, paritas tax)
-scripts/           provisioning Master Admin pertama, rotate JWT key, verifikasi artefak QR
+scripts/           provisioning Master Admin, rotate JWT key, index generator, & verifikasi deploy
 ```
 
-Struktur folder sudah lengkap; yang belum adalah isi halaman adminnya (P8/P9) — lihat `STATE.md`.
+Daftar lengkap fitur, handler, RPC, test target, dan peta blast radius ada di [`docs/APP-MAP.md`](docs/APP-MAP.md).
 
 Backend sengaja satu origin dengan frontend supaya cookie refresh (`HttpOnly` + `Secure` +
 `SameSite=Lax`) terkirim tanpa konfigurasi CORS. Kode backend adalah handler murni, sehingga
@@ -56,11 +46,15 @@ dapat dipindah ke Worker terpisah tanpa ditulis ulang.
 
 ```bash
 npm install
-npm run typecheck     # shared + api + worker + functions + web
-npm test              # unit test: 96 (shared) + 145 (api) + 101 (web, termasuk test render)
-npm run build         # aplikasi web + assets/ticket-qr.js
+npm run gate               # CI-parity pre-commit: typecheck + lint + test:quiet + build + docs:index:check
+npm run typecheck          # shared + api + worker + functions + web
+npm run lint               # eslint seluruh workspace
+npm test                   # unit test seluruh workspace (atau npm run test:quiet)
+npm run build              # aplikasi web + assets/ticket-qr.js
+npm run docs:index         # regenerasi docs/SCHEMA-CURRENT-INDEX.md & docs/AMENDMENTS-INDEX.md
+npm run docs:index:check   # cek sinkronisasi indeks tanpa menulis file
 npm run verify:ticket-qr   # bukti artefak QR dapat dijalankan browser & dipindai
-npm audit             # 0 vulnerabilities
+npm audit                  # cek vulnerabilities
 ```
 
 Database lokal (butuh Docker Desktop menyala):
@@ -169,9 +163,7 @@ DELETE /api/config/:resource/:id                 nonaktifkan (row TIDAK dihapus)
 Daftar (baca) konfigurasi tidak punya endpoint: aplikasi membacanya langsung dari Supabase lewat
 RLS memakai access JWT. Hal yang sama berlaku untuk Order, Presensi, Dashboard, dan Report Tax.
 
-Halaman aplikasi yang sudah ada: Login, Dashboard (termasuk data per sesi), Scan QR (+ Manual Search), Order,
-Presensi Acara, Konfigurasi Produk (produk/pengiklan/type/sesi), Konfigurasi Tax, Report Tax,
-Product Name Generator, dan Profil. Yang belum: `wrangler.toml` dan deployment (P10).
+Halaman aplikasi & endpoint lengkap (termasuk Fitur 2.0, Fitur 3.0 WA Admin Bot, Citta AI, Product Scope, Kalender, Report Spend, & Performa) dipetakan di [`docs/APP-MAP.md`](docs/APP-MAP.md) dan [`packages/api/src/routes.ts`](packages/api/src/routes.ts). Aplikasi sudah live di `https://dvflow.pages.dev` melalui `.github/workflows/deploy.yml` (`STATE.md`).
 
 ## Status blocker
 
@@ -182,5 +174,4 @@ payment method kedua, dan — bila fee per bank diinginkan — field yang membaw
 (`payment.data`/`payment.channels` kosong di semua sample). Rinciannya di `docs/AMENDMENTS.md`
 `VA-1`.
 
-Integrasi webhook **belum production-ready** (`06 §13`), dan seluruh sistem juga belum: trust
-custom JWT di project Supabase belum dikonfigurasi dan belum ada deployment.
+Integrasi webhook **belum boleh diklaim production-ready** (`06 §13`) selama blocker `VA-1` di atas masih terbuka.
