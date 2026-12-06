@@ -112,8 +112,8 @@ afterEach(() => {
 })
 
 describe('product scope: path', () => {
-  it('halaman data & operasional (termasuk OTS, Scan QR, Cari Peserta) ber-scope, konfigurasi tidak', () => {
-    for (const path of ['/', '/order', '/order-refund', '/ots', '/scan-qr', '/cari-peserta', '/presensi', '/kalender', '/report-spend', '/report-tax', '/performa']) {
+  it('halaman data & operasional (termasuk OTS, Scan QR, Cari Peserta, Template Follow Up) ber-scope, konfigurasi tidak', () => {
+    for (const path of ['/', '/order', '/order-refund', '/ots', '/scan-qr', '/cari-peserta', '/presensi', '/kalender', '/report-spend', '/report-tax', '/performa', '/template-follow-up']) {
       expect(isProductScopedPath(path)).toBe(true)
       expect(isProductScopedPath(`${path}/`)).toBe(true)
     }

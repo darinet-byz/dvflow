@@ -29,6 +29,7 @@ export const PRODUCT_SCOPED_PATHS = new Set([
   '/report-spend',
   '/report-tax',
   '/performa',
+  '/template-follow-up',
 ])
 
 export function isProductScopedPath(pathname: string): boolean {

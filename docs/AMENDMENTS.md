@@ -2680,3 +2680,20 @@ Pengguna melaporkan bahwa kode QR tiket peserta bermasalah saat dibuka dari pons
 - Backend & Shared: `packages/api/src/participant/pages.ts`, `packages/shared/src/domain/constants.ts`.
 - Web & Scanner: `apps/web/src/ticket/qr.ts`, `apps/web/src/styles.css`, `apps/web/src/pages/config/TicketConfigPage.tsx`, `apps/web/src/pages/scanner/ScanQrPage.tsx`, `apps/web/src/pages/scanner/useQrScanner.ts`.
 - Tes: `packages/api/test/participant.test.ts`, `apps/web/test/qr.test.ts`; verifikasi artefak `npm run verify:ticket-qr`.
+
+## A107 - Product Scope Otomatis di Halaman Template Follow Up (6 Desember 2026)
+
+Pengguna meminta pilihan **Produk** pada halaman **Template Follow Up** (`/template-follow-up`) mengikuti produk yang dipilih di **Global Product Scope** pasca-login: nama produk langsung tampil dalam keadaan terkunci (tidak bisa diklik) ketika 1 produk spesifik aktif, dan dropdown menjadi aktif kembali ketika **"Semua Produk"** dipilih.
+
+### Keputusan
+
+- `'/template-follow-up'` ditambahkan ke `PRODUCT_SCOPED_PATHS` (`apps/web/src/lib/product-scope.ts`) sehingga pergantian produk dari switcher sidebar otomatis me-remount halaman Template Follow Up.
+- `FollowUpTemplatePage.tsx` membaca `useProductScope()`:
+  - Bila 1 produk spesifik aktif (`chosen && code !== ''`), state `productCode` otomatis diset dan dikunci ke `scope.code`, dropdown **Produk** diset `disabled` (`disabled:cursor-not-allowed disabled:!text-ink`) dengan fallback nama produk langsung dari `scope.options`/`scope.selectedLabel`, serta langsung memuat template produk tersebut.
+  - Bila **"Semua Produk"** aktif (`code === ''`), dropdown **Produk** aktif (`disabled={false}`) sehingga pengguna bebas memilih produk yang diizinkan.
+- Tanpa perubahan API, RBAC, maupun migrasi database (`schema_version` tetap **96**).
+
+### Implementasi
+
+- Web: `apps/web/src/lib/product-scope.ts`, `apps/web/src/pages/follow-up/FollowUpTemplatePage.tsx`.
+- Tes: `apps/web/test/follow-up.test.tsx`, `apps/web/test/product-scope.test.tsx`.

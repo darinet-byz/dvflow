@@ -15,6 +15,7 @@ import {
 } from '../../lib/follow-up'
 import { supabaseSelect } from '../../lib/supabase-rest'
 import { PageHeader } from '../../layout/PageHeader'
+import { useProductScope } from '../../layout/ProductScope'
 import { Button } from '../../ui/Button'
 import { Card, CardHeader } from '../../ui/Card'
 import { ErrorState } from '../../ui/Feedback'
@@ -35,8 +36,12 @@ const EMPTY_SLOTS: Record<string, string> = { '1': '', '2': '', '3': '', '4': ''
 
 export function FollowUpTemplatePage() {
   const toast = useToast()
+  const productScope = useProductScope()
+  const scopedProductCode = productScope !== null && productScope.chosen ? productScope.code : ''
+  const isProductLocked = productScope !== null && productScope.chosen && scopedProductCode !== ''
+
   const [products, setProducts] = useState<ProductRow[] | null>(null)
-  const [productCode, setProductCode] = useState('')
+  const [productCode, setProductCode] = useState(() => scopedProductCode)
   const [matrix, setMatrix] = useState<FollowUpTemplateMatrix | null>(null)
   const [eventTypeCode, setEventTypeCode] = useState('')
   const [slots, setSlots] = useState<Record<string, string>>(EMPTY_SLOTS)
@@ -46,18 +51,25 @@ export function FollowUpTemplatePage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (scopedProductCode !== '') setProductCode(scopedProductCode)
+  }, [scopedProductCode])
+
+  useEffect(() => {
     let cancelled = false
     supabaseSelect<ProductRow>('products', { order: 'code.asc' }, 'code,name,active')
       .then((rows) => {
         if (cancelled) return
         setProducts(rows)
-        setProductCode((current) => current !== '' ? current : rows[0]?.code ?? '')
+        setProductCode((current) => {
+          if (scopedProductCode !== '') return scopedProductCode
+          return current !== '' ? current : rows[0]?.code ?? ''
+        })
       })
       .catch((failure: unknown) => {
         if (!cancelled) setError(failure instanceof Error ? failure.message : 'Gagal memuat produk.')
       })
     return () => { cancelled = true }
-  }, [])
+  }, [scopedProductCode])
 
   useEffect(() => {
     if (productCode === '') return
@@ -111,6 +123,21 @@ export function FollowUpTemplatePage() {
     link: `${window.location.origin}/access/MTIX/283818331`,
   }), [matrix, selectedEventType?.name])
 
+  const productOptions = useMemo(() => {
+    const mapped = (products ?? []).map((row) => ({ value: row.code, label: `${row.code} — ${row.name}` }))
+    if (scopedProductCode === '' || mapped.some((opt) => opt.value === scopedProductCode)) {
+      return mapped
+    }
+    const fromScope = productScope?.options.find((opt) => opt.value === scopedProductCode)
+    const label = fromScope?.name
+      ? `${fromScope.value} — ${fromScope.name}`
+      : fromScope?.label
+        ?? (productScope?.selectedLabel && productScope.selectedLabel !== scopedProductCode
+          ? `${scopedProductCode} — ${productScope.selectedLabel}`
+          : scopedProductCode)
+    return [{ value: scopedProductCode, label }, ...mapped]
+  }, [products, scopedProductCode, productScope?.options, productScope?.selectedLabel])
+
   async function save(): Promise<void> {
     if (productCode === '' || eventTypeCode === '') return
     setSaving(true)
@@ -138,8 +165,12 @@ export function FollowUpTemplatePage() {
           label="Produk"
           value={productCode}
           placeholder="Pilih produk"
-          options={(products ?? []).map((row) => ({ value: row.code, label: `${row.code} — ${row.name}` }))}
-          onChange={setProductCode}
+          disabled={isProductLocked}
+          className={isProductLocked ? 'disabled:cursor-not-allowed disabled:!text-ink' : undefined}
+          options={productOptions}
+          onChange={(value) => {
+            if (!isProductLocked) setProductCode(value)
+          }}
         />
         <Select
           id="follow-up-jenis"

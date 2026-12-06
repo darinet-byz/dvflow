@@ -5,6 +5,7 @@ import { authorizedRequest } from '../src/lib/session'
 import { supabaseSelect } from '../src/lib/supabase-rest'
 import { FollowUpModal } from '../src/pages/order/FollowUpModal'
 import { FollowUpTemplatePage } from '../src/pages/follow-up/FollowUpTemplatePage'
+import { ProductScopeContext, type ProductScope } from '../src/layout/ProductScope'
 import type { OrderRow } from '../src/lib/queries'
 
 vi.mock('../src/lib/session', () => ({ authorizedRequest: vi.fn() }))
@@ -169,5 +170,119 @@ describe('Template Follow Up (A76)', () => {
         body: expect.objectContaining({ productCode: 'MTIX', eventTypeCode: 'WS' }),
       }))
     })
+  })
+
+  it('A107: mengunci dropdown Produk ke produk aktif saat 1 produk dipilih di Product Scope', async () => {
+    vi.mocked(supabaseSelect).mockResolvedValue([
+      { code: 'KULI', name: 'Kuliner Masteri', active: true },
+      { code: 'MTIX', name: 'Master Tiktok Indonesia', active: true },
+    ])
+    vi.mocked(authorizedRequest).mockImplementation(async (path) => {
+      if (typeof path === 'string' && path.startsWith('/api/follow-up-templates')) {
+        return {
+          product: { code: 'MTIX', name: 'Master Tiktok Indonesia' },
+          event_types: [{ id: 'et-so', code: 'SO', name: 'Seminar Offline', kind: 'seminar', active: true }],
+          templates: [{ event_type_id: 'et-so', slot: 1, body: 'Halo {nama} MTIX', updated_at: '2026-12-06T03:00:00.000Z' }],
+        }
+      }
+      return {}
+    })
+
+    const scope: ProductScope = {
+      code: 'MTIX',
+      chosen: true,
+      chosenAt: Date.now(),
+      expiresAt: Date.now() + 3_600_000,
+      options: [
+        { value: 'KULI', label: 'KULI — Kuliner Masteri', name: 'Kuliner Masteri' },
+        { value: 'MTIX', label: 'MTIX — Master Tiktok Indonesia', name: 'Master Tiktok Indonesia' },
+      ],
+      loading: false,
+      error: null,
+      reload: vi.fn(),
+      choose: vi.fn(),
+      selectedLabel: 'Master Tiktok Indonesia',
+      pickerOpen: false,
+      openPicker: vi.fn(),
+      closePicker: vi.fn(),
+      configBypass: false,
+      openConfigBypass: vi.fn(),
+    }
+
+    render(
+      <ProductScopeContext.Provider value={scope}>
+        <FollowUpTemplatePage />
+      </ProductScopeContext.Provider>,
+    )
+
+    const select = screen.getByLabelText('Produk') as HTMLSelectElement
+    expect(select.disabled).toBe(true)
+    expect(select.value).toBe('MTIX')
+    expect(select.selectedOptions[0]?.textContent).toBe('MTIX — Master Tiktok Indonesia')
+
+    await waitFor(() => {
+      expect(vi.mocked(authorizedRequest)).toHaveBeenCalledWith('/api/follow-up-templates?product=MTIX')
+    })
+    await waitFor(() => {
+      expect((screen.getByLabelText('F1') as HTMLTextAreaElement).value).toBe('Halo {nama} MTIX')
+    })
+  })
+
+  it('A107: mengaktifkan dropdown Produk saat Semua Produk dipilih di Product Scope', async () => {
+    vi.mocked(supabaseSelect).mockResolvedValue([
+      { code: 'KULI', name: 'Kuliner Masteri', active: true },
+      { code: 'MTIX', name: 'Master Tiktok Indonesia', active: true },
+    ])
+    vi.mocked(authorizedRequest).mockImplementation(async (path) => {
+      if (typeof path === 'string' && path.includes('product=MTIX')) {
+        return {
+          product: { code: 'MTIX', name: 'Master Tiktok Indonesia' },
+          event_types: [{ id: 'et-so', code: 'SO', name: 'Seminar Offline', kind: 'seminar', active: true }],
+          templates: [{ event_type_id: 'et-so', slot: 1, body: 'Template MTIX', updated_at: '2026-12-06T03:00:00.000Z' }],
+        }
+      }
+      if (typeof path === 'string' && path.includes('product=KULI')) {
+        return {
+          product: { code: 'KULI', name: 'Kuliner Masteri' },
+          event_types: [{ id: 'et-so', code: 'SO', name: 'Seminar Offline', kind: 'seminar', active: true }],
+          templates: [{ event_type_id: 'et-so', slot: 1, body: 'Template KULI', updated_at: '2026-12-06T03:00:00.000Z' }],
+        }
+      }
+      return {}
+    })
+
+    const scope: ProductScope = {
+      code: '',
+      chosen: true,
+      chosenAt: Date.now(),
+      expiresAt: Date.now() + 3_600_000,
+      options: [
+        { value: 'KULI', label: 'KULI — Kuliner Masteri', name: 'Kuliner Masteri' },
+        { value: 'MTIX', label: 'MTIX — Master Tiktok Indonesia', name: 'Master Tiktok Indonesia' },
+      ],
+      loading: false,
+      error: null,
+      reload: vi.fn(),
+      choose: vi.fn(),
+      selectedLabel: 'Semua Produk',
+      pickerOpen: false,
+      openPicker: vi.fn(),
+      closePicker: vi.fn(),
+      configBypass: false,
+      openConfigBypass: vi.fn(),
+    }
+
+    render(
+      <ProductScopeContext.Provider value={scope}>
+        <FollowUpTemplatePage />
+      </ProductScopeContext.Provider>,
+    )
+
+    const select = screen.getByLabelText('Produk') as HTMLSelectElement
+    expect(select.disabled).toBe(false)
+    await waitFor(() => expect((screen.getByLabelText('F1') as HTMLTextAreaElement).value).toBe('Template KULI'))
+
+    fireEvent.change(select, { target: { value: 'MTIX' } })
+    await waitFor(() => expect((screen.getByLabelText('F1') as HTMLTextAreaElement).value).toBe('Template MTIX'))
   })
 })
