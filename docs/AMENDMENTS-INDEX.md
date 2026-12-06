@@ -3,7 +3,7 @@
 > **Auto-generated** oleh `npm run docs:index` (`scripts/generate-indexes.mjs`). Jangan edit manual.
 > **Cara pakai:** Cari ID/topik amendemen di tabel ini, lalu baca **HANYA rentang barisnya** di `docs/AMENDMENTS.md` (jangan baca seluruh 200 KB file).
 
-- **Total entri:** 106 (dari `A1` sampai `A105`, total 2659 baris di `docs/AMENDMENTS.md`)
+- **Total entri:** 107 (dari `A1` sampai `A106`, total 2683 baris di `docs/AMENDMENTS.md`)
 
 | ID | Ringkasan | Baris di `docs/AMENDMENTS.md` |
 |---|---|---|
@@ -113,3 +113,4 @@
 | **A103** | Penataan Sidebar Opsi 2, Label `Via Iklan` & `OTS`, dan Product Scope OTS/Scanner Opsi X (5 Desember 2026) | L2587-L2612 |
 | **A104** | Sinkronisasi Manual Order Unmapped & Penggabungan Daftar Pengiklan ke Menu Tim (5 Desember 2026) | L2613-L2635 |
 | **A105** | Sidebar Full-Expanded, Tombol Ikon Pencarian, dan Menu Profil Pojok Kanan Atas (6 Desember 2026) | L2636-L2659 |
+| **A106** | Aturan Baku Isolasi Area QR Tiket Terhadap Mode Malam Perangkat (6 Desember 2026) | L2660-L2683 |

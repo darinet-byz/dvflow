@@ -129,7 +129,9 @@ export function useQrScanner(onDecode: (payload: string) => void): QrScanner {
 
       context.drawImage(video, 0, 0, width, height)
       const image = context.getImageData(0, 0, width, height)
-      const found = jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' })
+      // A106: `attemptBoth` menjadi jaring pengaman terakhir bila perangkat peserta
+      // mengaktifkan inversi warna OS atau browser lawas yang tetap membalik QR.
+      const found = jsQR(image.data, image.width, image.height, { inversionAttempts: 'attemptBoth' })
 
       if (found !== null && found.data !== '') onDecodeRef.current(found.data)
     }, FRAME_INTERVAL_MS)

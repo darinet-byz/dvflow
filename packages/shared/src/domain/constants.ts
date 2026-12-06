@@ -59,7 +59,7 @@ export const ACCESS_TOKEN_LIFETIME_SECONDS = 30 * 60
  * `?v=`; di produksi nilai ini diisi commit deploy, sedangkan nilai di bawah
  * menjadi fallback untuk pengembangan/test.
  */
-export const TICKET_QR_ASSET_VERSION = 'qr-3'
+export const TICKET_QR_ASSET_VERSION = 'qr-4'
 
 /** Panjang minimum password (01 §4). */
 export const PASSWORD_MIN_LENGTH = 8

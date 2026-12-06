@@ -2656,3 +2656,27 @@ Pengguna meminta penyederhanaan tampilan navigasi utama dan header desktop/web: 
 
 - Web layout: `apps/web/src/layout/HeaderAccountMenu.tsx` (baru), `apps/web/src/layout/navigation.ts`, `Sidebar.tsx`, `GlobalSearch.tsx`, `AppShell.tsx`.
 - Tes: update `apps/web/test/navigation.test.ts`, `sidebar-accordion.test.tsx`, `global-search.test.tsx`, `product-scope.test.tsx`, `team-zoom.test.tsx`.
+
+## A106 - Aturan Baku Isolasi Area QR Tiket Terhadap Mode Malam Perangkat (6 Desember 2026)
+
+Pengguna melaporkan bahwa kode QR tiket peserta bermasalah saat dibuka dari ponsel yang menggunakan **Mode Malam (Dark Mode)** dan menetapkan aturan baku bahwa **khusus area kode QR tiket tidak boleh terpengaruh oleh tema perangkat yang membuka**.
+
+### Keputusan
+
+- **Mematikan Force Dark / Algorithmic Darkening secara native (`packages/api/src/participant/pages.ts`):**
+  - Halaman tiket peserta mendeklarasikan `<meta name="color-scheme" content="light dark">` dan `<meta name="supported-color-schemes" content="light dark">`, `:root { color-scheme: light dark; }`, serta dukungan native `@media (prefers-color-scheme: dark)` untuk elemen halaman *di luar* area QR (`body`, `.card`, teks, stempel). Dengan dukungan dark mode native ini, Chrome Android, Android WebView (WhatsApp in-app browser), Samsung Internet, dan MIUI/HyperOS mematikan mesin *Force Dark* otomatisnya sehingga tidak membalik warna SVG QR.
+- **Aturan baku khusus area QR (`.qr`, `.qr svg`, `.qr-surface`):**
+  - Area QR tiket (serta Preview Tiket QR & QR Tes Scanner) **selalu terkunci terang permanen**: `color-scheme: only light !important`, `forced-color-adjust: none !important`, `isolation: isolate`, bingkai putih solid (`padding: 12px`, `background-color: #ffffff !important`, `background-image: linear-gradient(#ffffff, #ffffff) !important`, `color: #000000 !important`), `filter: none !important`, dan `mix-blend-mode: normal !important` — baik pada mode terang maupun di dalam `@media (prefers-color-scheme: dark)`.
+- **Hardening SVG QR client-side (`apps/web/src/ticket/qr.ts`, `packages/shared/src/domain/constants.ts`):**
+  - Kontrak **K37/K38** tetap utuh (SVG satu `<rect>` per modul gelap, `fill="#ffffff"` + `<g fill="#000000">`, `shape-rendering="crispEdges"`), ditambah atribut `style="color-scheme:only light;forced-color-adjust:none;background-color:#ffffff;filter:none;mix-blend-mode:normal"` langsung pada `<svg>`.
+  - `TICKET_QR_ASSET_VERSION` dinaikkan dari `'qr-3'` ke `'qr-4'`.
+  - CSP ketat halaman tiket (**K33/K57**) tetap tidak dilonggarkan.
+- **Jaring pengaman scanner kamera (`apps/web/src/pages/scanner/useQrScanner.ts`):**
+  - Pemanggilan `jsQR` diubah dari `inversionAttempts: 'dontInvert'` menjadi `'attemptBoth'` agar bila ada perangkat peserta yang mengaktifkan *Color Inversion* aksesibilitas OS atau browser lawas yang tetap membalik piksel layar, kamera scanner tetap dapat membacanya.
+- Tanpa perubahan DB/migrasi (`schema_version` tetap **96**).
+
+### Implementasi
+
+- Backend & Shared: `packages/api/src/participant/pages.ts`, `packages/shared/src/domain/constants.ts`.
+- Web & Scanner: `apps/web/src/ticket/qr.ts`, `apps/web/src/styles.css`, `apps/web/src/pages/config/TicketConfigPage.tsx`, `apps/web/src/pages/scanner/ScanQrPage.tsx`, `apps/web/src/pages/scanner/useQrScanner.ts`.
+- Tes: `packages/api/test/participant.test.ts`, `apps/web/test/qr.test.ts`; verifikasi artefak `npm run verify:ticket-qr`.

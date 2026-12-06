@@ -104,3 +104,23 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .filter-bar input, .filter-bar select { width: 100%; }
   .filter-bar .filter-row > * { width: 100%; }
 }
+
+/* A106: Aturan baku — khusus area kode QR tidak pernah terpengaruh tema/mode malam perangkat. */
+.qr-surface {
+  color-scheme: only light !important;
+  forced-color-adjust: none !important;
+  isolation: isolate;
+  background-color: #ffffff !important;
+  background-image: linear-gradient(#ffffff, #ffffff) !important;
+  color: #000000 !important;
+  filter: none !important;
+  mix-blend-mode: normal !important;
+}
+
+.qr-surface svg {
+  color-scheme: only light !important;
+  forced-color-adjust: none !important;
+  background-color: #ffffff !important;
+  filter: none !important;
+  mix-blend-mode: normal !important;
+}

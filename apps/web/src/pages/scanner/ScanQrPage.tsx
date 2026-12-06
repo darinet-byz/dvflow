@@ -435,7 +435,7 @@ function TestQrModal({ open, onClose }: { open: boolean; onClose: () => void }) 
       }
     >
       <div className="flex flex-col items-center gap-3 text-center">
-        <div className="aspect-square w-full max-w-[220px] bg-white" data-testid="scanner-test-qr" dangerouslySetInnerHTML={{ __html: svg }} />
+        <div className="qr-surface aspect-square w-full max-w-[220px] rounded-md border border-line p-3" data-testid="scanner-test-qr" dangerouslySetInnerHTML={{ __html: svg }} />
         <p className="font-mono text-[12px] text-ink-soft">{SCANNER_TEST_QR_PAYLOAD}</p>
         <p className="max-w-sm text-[12px] text-ink-muted">
           Scan QR ini dengan kamera atau Scanner Stick untuk mengecek alat. Hasilnya "QR tes terbaca", tidak mencatat

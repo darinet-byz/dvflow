@@ -131,4 +131,14 @@ describe('bentuk SVG yang dikirim ke browser', () => {
     expect(svg).toContain('height="100%"')
     expect(svg).not.toMatch(/<svg[^>]*\swidth="\d+"/)
   })
+
+  it('A106: SVG mengunci mode terang dan anti-inversi warna agar aman di HP mode malam', () => {
+    const svg = buildCheckinQrSvg('/checkin/283033796')
+    expect(svg).toContain('color-scheme:only light')
+    expect(svg).toContain('forced-color-adjust:none')
+    expect(svg).toContain('background-color:#ffffff')
+    expect(svg).toContain('filter:none')
+    expect(svg).toContain('mix-blend-mode:normal')
+    expect(decode(svg)).toBe('/checkin/283033796')
+  })
 })

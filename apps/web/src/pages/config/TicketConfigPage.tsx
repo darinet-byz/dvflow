@@ -391,7 +391,7 @@ export function TicketConfigPage({ embedded = false }: { embedded?: boolean } = 
 
             <div className="rounded-md border border-line bg-card p-3 text-center">
               <div
-                className="mx-auto aspect-square w-full max-w-[200px]"
+                className="qr-surface mx-auto aspect-square w-full max-w-[200px] rounded-md border border-line p-3"
                 dangerouslySetInnerHTML={{ __html: sampleQrSvg }}
               />
               <p className="mt-2 text-[12px] text-ink-muted">Tunjukkan QR ini kepada panitia saat masuk.</p>

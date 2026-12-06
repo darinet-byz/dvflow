@@ -249,6 +249,31 @@ describe('akses peserta seminar: halaman tiket (PRD §93, §G01, §G03)', () => 
     const response = await access(api, '283033796')
     expect(response.headers.get('cache-control')).toBe('no-store')
   })
+
+  it('A106: halaman tiket mematikan Force Dark otomatis dan mengunci khusus area QR tetap terang', async () => {
+    const { api } = await setup({ orders: [fakeOrder()] })
+    const response = await access(api, '283033796')
+    const html = await response.text()
+
+    // Sinyal native dark mode agar browser mobile tidak menyuntikkan Force Dark ke SVG QR.
+    expect(html).toContain('<meta name="color-scheme" content="light dark">')
+    expect(html).toContain('@media (prefers-color-scheme: dark)')
+
+    // Khusus area QR dikunci terang permanen, tidak terpengaruh tema HP.
+    expect(html).toContain('color-scheme: only light !important;')
+    expect(html).toContain('forced-color-adjust: none !important;')
+    expect(html).toContain('background-color: #ffffff !important;')
+    expect(html).toContain('background-image: linear-gradient(#ffffff, #ffffff) !important;')
+    expect(html).toContain('isolation: isolate;')
+    expect(html).toContain('filter: none !important;')
+    expect(html).toContain('mix-blend-mode: normal !important;')
+
+    // CSP ketat (K33) tetap tidak dilonggarkan.
+    const csp = response.headers.get('content-security-policy') ?? ''
+    expect(csp).toContain("default-src 'none'")
+    expect(csp).toContain("script-src 'self'")
+    expect(csp).not.toContain('img-src')
+  })
 })
 
 describe('akses peserta webinar (PRD §90–§92, §F01–§F08)', () => {

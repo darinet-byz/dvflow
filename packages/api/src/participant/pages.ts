@@ -327,9 +327,11 @@ function htmlResponse(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>${escapeHtml(title)}</title>
 <style>
-  :root { color-scheme: light; }
+  :root { color-scheme: light dark; }
   * { box-sizing: border-box; }
   body {
     margin: 0 auto; padding: 24px 16px 40px; max-width: 480px;
@@ -348,10 +350,29 @@ function htmlResponse(
   .hint { margin: 12px 0 12px; color: #737786; }
   .hint.partial { color: #b45309; font-weight: 600; }
   /* Tinggi mengikuti SVG (height:auto), bukan aspect-ratio: WebView lama tidak
-     mendukung aspect-ratio dan QR bisa kolaps menjadi kosong. */
-  .qr { width: 100%; max-width: 260px; margin: 0 auto; background: #fff; }
-  .qr svg { display: block; width: 100%; height: auto; }
-  .qr-fallback { margin: 0; padding: 24px 12px; font-size: 13px; line-height: 1.5; color: #737786; text-align: center; }
+     mendukung aspect-ratio dan QR bisa kolaps menjadi kosong.
+     Aturan baku A106: khusus area kode QR tiket tidak pernah terpengaruh tema/mode malam HP. */
+  .qr {
+    color-scheme: only light !important;
+    forced-color-adjust: none !important;
+    isolation: isolate;
+    width: 100%; max-width: 260px; margin: 0 auto;
+    padding: 12px; border-radius: 14px; border: 1px solid #e5e7eb;
+    background-color: #ffffff !important;
+    background-image: linear-gradient(#ffffff, #ffffff) !important;
+    color: #000000 !important;
+    filter: none !important;
+    mix-blend-mode: normal !important;
+  }
+  .qr svg {
+    display: block; width: 100%; height: auto;
+    color-scheme: only light !important;
+    forced-color-adjust: none !important;
+    background-color: #ffffff !important;
+    filter: none !important;
+    mix-blend-mode: normal !important;
+  }
+  .qr-fallback { margin: 0; padding: 24px 12px; font-size: 13px; line-height: 1.5; color: #4b5563 !important; text-align: center; }
   .name { margin: 0 0 6px; font-size: 28px; line-height: 1.2; word-break: break-word; }
   .checkin { text-align: center; }
   .checkin .hint { margin: 12px 0 0; }
@@ -368,7 +389,27 @@ function htmlResponse(
   .quantity strong { font-size: 40px; margin-right: 4px; }
   .btn-zoom { display: block; margin-top: 16px; padding: 16px 20px; border-radius: 10px; background: #4f46f5; color: #fff; font-size: 16px; font-weight: 800; letter-spacing: .02em; text-align: center; text-decoration: none; }
   .btn-zoom:hover { background: #4338e8; }
-  footer { margin-top: 20px; font-size: 12px; color: #737786; text-align: center; }${extraStyle}
+  footer { margin-top: 20px; font-size: 12px; color: #737786; text-align: center; }
+  @media (prefers-color-scheme: dark) {
+    body { color: #f1f5f9; background: #0f1117; }
+    .eyebrow, .order, dt, .hint, footer { color: #94a3b8; }
+    .order strong { color: #f8fafc; }
+    .card { background: #181b25; border-color: #272c3c; }
+    .hint.partial { color: #fbbf24; }
+    .stamp { background: #102a1d; border-color: #35c96c; color: #6ee7a8; }
+    .stamp-time { color: #e2e8f0; }
+    .quantity { color: #818cf8; }
+    .qr, .qr svg {
+      color-scheme: only light !important;
+      forced-color-adjust: none !important;
+      background-color: #ffffff !important;
+      background-image: linear-gradient(#ffffff, #ffffff) !important;
+      color: #000000 !important;
+      filter: none !important;
+      mix-blend-mode: normal !important;
+    }
+    .qr-fallback { color: #4b5563 !important; }
+  }${extraStyle}
 </style>
 </head>
 <body>

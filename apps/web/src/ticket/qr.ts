@@ -65,7 +65,8 @@ export function buildCheckinQrSvg(payload: string, options: QrSvgOptions = {}): 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${canvas} ${canvas}"`,
     ` width="100%" height="100%" role="img" aria-label="Kode QR check-in"`,
-    ` shape-rendering="crispEdges">`,
+    ` shape-rendering="crispEdges"`,
+    ` style="color-scheme:only light;forced-color-adjust:none;background-color:#ffffff;filter:none;mix-blend-mode:normal">`,
     `<rect width="${canvas}" height="${canvas}" fill="#ffffff"/>`,
     `<g fill="#000000">`,
     rects.join(''),
