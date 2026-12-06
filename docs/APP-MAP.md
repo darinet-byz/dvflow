@@ -3,9 +3,9 @@
 > **Titik cek #1 sebelum debug, revisi, atau menambah fitur baru.**
 > Temukan baris modul/menu yang dimaksud di bawah ini untuk langsung mengetahui lokasi **UI**, **API Handler**, **Shared Logic**, **DB Tabel/RPC**, dan **File Test Target** tanpa scan repo.
 >
-> - Untuk cek kode TS/TSX: buka file target lewat **Serena** (`get_symbols_overview` → `find_symbol`).
+> - Untuk cek kode TS/TSX: pakai **Serena Hybrid** — `get_symbols_overview` → `find_symbol` untuk file **>200 baris** & `find_referencing_symbols` untuk Impact Check; file pendek (≤200 baris) langsung `read_file`.
 > - Untuk cek definisi tabel/RPC SQL terkini: lihat **`docs/SCHEMA-CURRENT-INDEX.md`** (langsung ke 1 migrasi terakhir + line range).
-> - Untuk cek amendemen aturan (`A1`–`A101`): lihat **`docs/AMENDMENTS-INDEX.md`**.
+> - Untuk cek amendemen aturan (`A1`–terbaru): lihat **`docs/AMENDMENTS-INDEX.md`**.
 
 ---
 
@@ -83,7 +83,7 @@
 |---|---|---|---|
 | **Parser & Nama Produk (3 format)** | `packages/shared/src/domain/product-parser.ts`, `product-name.ts` | Paritas wajib dengan SQL (`master_tail_parts`, `master_setting_parts`, `upsert_order_webhook`) + Generator + Webhook + Alias remap (`K8`, `K9`, `K54`, `A75`, `A96`) | `packages/shared/test/product-parser.test.ts`, `product-name.test.ts`, `packages/api/test/webhook-handler.test.ts`, `apps/web/test/render-p9.test.tsx` |
 | **Tax & Status Mapping** | `packages/shared/src/domain/tax.ts`, `status.ts`, `payment-identifier.ts` | Paritas wajib dengan SQL tax snapshot (`K10`) & status ORDER (`K23`, `422` unknown) + Report Tax + Konfigurasi Tax + Webhook | `packages/shared/test/tax.test.ts`, `packages/api/test/platform-fee.test.ts`, `packages/api/test/webhook-handler.test.ts` |
-| **Global Product Scope & Config Cache** | `ProductScope.tsx`, `ProductPickerGrid.tsx`, `product-scope.ts`, `config-cache.ts`, `useConfigLists.ts` | Dipakai 8+ halaman data + `FieldAppShell` + `ReportSpend` popup + invalidasi cache saat login/logout/mutasi config (`A97`–`A100`) | `apps/web/test/product-scope.test.tsx`, `apps/web/test/field-app.test.tsx`, `apps/web/test/report-spend-card.test.tsx` |
+| **Global Product Scope & Config Cache** | `ProductScope.tsx`, `ProductPickerGrid.tsx`, `product-scope.ts`, `config-cache.ts`, `useConfigLists.ts` | Dipakai halaman data, `/ots`, `/scan-qr`, `/cari-peserta`, `/template-follow-up`, `FieldAppShell`, & popup `ReportSpend` + invalidasi cache saat login/logout/mutasi config (`A97`–`A100`, `A103`, `A107`) | `apps/web/test/product-scope.test.tsx`, `apps/web/test/field-app.test.tsx`, `apps/web/test/report-spend-card.test.tsx`, `apps/web/test/follow-up.test.tsx` |
 | **Filter Bersama & AbortController** | `StandardFilterBar.tsx`, `useFilterState.ts`, `useAsyncData.ts`, `queries.ts` | Dipakai Dashboard, Order, Refund, Presensi, Report Tax, Report Spend, Performa; perubahan argumen/signal/RPC berdampak luas (`K43`–`K46`, `A101`) | `apps/web/test/render.test.tsx`, `apps/web/test/dashboard-defer.test.tsx`, `apps/web/test/presensi-realtime.test.tsx` |
 | **Auth, RBAC & Product Access** | `packages/api/src/permissions.ts`, `routes.ts`, `auth/*`, `apps/web/src/lib/session.ts` | Enforcement server-side + RLS (`K19`–`K21`, `K32`, `K40`) + sidebar (`navigation.ts`) + Field App | `packages/api/test/rbac.test.ts`, `permission-enforcement.test.ts`, `roles.test.ts`, `auth.test.ts`, `apps/web/test/session.test.ts` |
 | **UI Primitives** | `apps/web/src/ui/*` | Dipakai seluruh halaman admin & field app; ubah props/layout cek kontrak tampilan (`K48`, `K52`) | `apps/web/test/render.test.tsx`, `apps/web/test/render-p9.test.tsx` |

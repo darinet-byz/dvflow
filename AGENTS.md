@@ -8,7 +8,7 @@
 ## 1. SOURCE OF TRUTH & KEPATUHAN HULU-KE-HILIR
 
 1. **Hierarki Kebenaran:**
-   - `docs/AMENDMENTS.md` (`A1`–`A101` dst.) **mengikat dan menggantikan** klausul dokumen lama yang diamendemen (mis. A1 bcrypt di Postgres, Fitur 2.0 dynamic RBAC + product scope, A58 reschedule/refund, A75/A96 3 format produk, A79–A101 fitur baru).
+   - `docs/AMENDMENTS.md` (`A1`–terbaru, lihat `docs/AMENDMENTS-INDEX.md`) **mengikat dan menggantikan** klausul dokumen lama yang diamendemen (mis. A1 bcrypt di Postgres, Fitur 2.0 dynamic RBAC + product scope, A58 reschedule/refund, A75/A96 3 format produk, dst.).
    - Semua ketentuan yang **tidak diamendemen** tetap tunduk penuh pada `docs/PRD.md`, `docs/Blueprint.md`, `docs/UI-UX-Design-Guideline-OrderOnline-App.md`, dan kontrak `docs/00`–`docs/06`.
    - Keputusan teknis terkunci (`K1`–`K63`) & pertanyaan yang sengaja belum diputuskan (`O1`–`O10`) disimpan per domain di **`docs/DECISIONS-LOCKED.md`** — jangan diubah tanpa keputusan baru dan jangan mengarang jawaban untuk `O1`–`O10`.
    - Jika kode bertentangan dengan dokumen otoritatif dan tidak tercatat di `AMENDMENTS.md` → **kode yang salah**.
@@ -39,7 +39,7 @@
 1. **HOP 1 — Peta Lokasi (`docs/APP-MAP.md`):**
    - Buka/cari modul target di `docs/APP-MAP.md` untuk langsung mendapat exact path UI, API handler, Shared helper, DB Tabel/RPC, dan file Test Target.
 2. **HOP 2 — Baca Presisi per Layer:**
-   - **TS / TSX (Web, API, Shared):** **WAJIB pakai Serena** → `get_symbols_overview(file)` → `find_symbol(symbol, include_body=True)`. **Dilarang full-read file >200 baris** tanpa alasan kuat.
+   - **TS / TSX (Web, API, Shared — Serena Hybrid):** Untuk file **>200 baris**, pakai **Serena** (`get_symbols_overview` → `find_symbol(symbol, include_body=True)`) — **dilarang full-read file >200 baris** tanpa alasan kuat. Untuk file pendek (**≤200 baris**), file test, atau file non-TS (SQL/CSS/Markdown), langsung gunakan `read_file` tanpa overhead aktivasi Serena.
    - **SQL / RPC / Database:** Grep nama tabel/RPC di **`docs/SCHEMA-CURRENT-INDEX.md`** (jangan baca penuh 189 baris bila hanya mencari 1 objek) → langsung lompat ke **1 file migrasi TERAKHIR + exact line range**.
    - **Kontrak / Amendemen / Keputusan Lama:** Grep topik di **`docs/AMENDMENTS-INDEX.md`** → baca **HANYA rentang `Lstart-Lend`** di `docs/AMENDMENTS.md`. Bila menyentuh area sensitif, grep 1 sub-bab terkait di **`docs/DECISIONS-LOCKED.md`**.
 3. **HOP 2.5 — Mandatory Impact Check (WAJIB Sebelum Mengedit Kode Bersama):**
@@ -47,7 +47,7 @@
    - Jika mengubah signature, tipe, props, komponen `ui/`, hook shared, RPC, atau helper `packages/shared/src/domain/*` → **WAJIB** jalankan **`find_referencing_symbols` (Serena)** atau 1 grep lintas workspace (`packages/shared`, `packages/api`, `apps/web`, `supabase`) untuk melihat **semua pemanggil, pasangan TS↔SQL, dan file test terdampak** sebelum menyunting.
    - Pastikan RBAC (`assertPermission` + `assertProductAccess` + RLS) dan Global Product Scope tidak ikut rusak di halaman/endpoint lain.
 4. **HOP 3 — Edit Bedah & Verifikasi CI-Parity:**
-   - Edit per simbol (`replace_symbol_body`) atau minimal diff (`edit_file`). **Dilarang re-read file** untuk konfirmasi setelah edit sukses.
+   - Gunakan **minimal diff (`edit_file`)** sebagai default untuk ubahan kecil; pakai `replace_symbol_body` (Serena) hanya bila mengganti seluruh isi simbol pendek secara utuh (hindari `replace_symbol_body` pada komponen React/handler panjang karena boros output token). **Dilarang re-read file** untuk konfirmasi setelah edit sukses.
    - **Tier 1 (saat iterasi):** jalankan file test target + test hotspot terdampak (`npx vitest run <file1> <file2> --reporter=dot`). Dilarang run `build` / full `npm test` sebelum seluruh edit selesai.
    - **Tier 2 (Pre-Commit Final Gate — 100% selaras `.github/workflows/deploy.yml`, jalankan 1x sebelum selesai/commit):**
      ```bash
@@ -65,7 +65,7 @@
 
 ### Playbook A — Revisi / Perbaikan Bug (Target: 8–20 turn, context <40K)
 1. Cari modul di `docs/APP-MAP.md` → temukan file, blast radius, & test target.
-2. Lacak gejala dengan Serena (`get_symbols_overview` → `find_symbol`) dan/atau grep `docs/SCHEMA-CURRENT-INDEX.md` + `docs/DECISIONS-LOCKED.md` (sub-bab terkait saja).
+2. Lacak gejala secara presisi (Serena `get_symbols_overview` → `find_symbol` untuk file TS/TSX >200 baris; `read_file` langsung untuk file ≤200 baris/test) dan/atau grep `docs/SCHEMA-CURRENT-INDEX.md` + `docs/DECISIONS-LOCKED.md` (sub-bab terkait saja).
 3. Jalankan **Impact Check** (`find_referencing_symbols` bila menyentuh simbol bersama) lalu tulis mini-plan (5–10 baris: akar masalah, file+simbol, dampak lintas modul/RBAC, test target).
 4. Edit bedah → Tier 1 test → **`npm run gate`** 1x → append 1 baris ringkas di `STATE.md` (baca 25 baris terakhir saja).
 

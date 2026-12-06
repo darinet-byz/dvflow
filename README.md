@@ -7,7 +7,7 @@ produk/tax, presensi webinar & seminar, scanner QR, dan reporting.
 
 - **Untuk AI Coding Agent (WAJIB, jangan baca seluruh dokumen sekaligus):** mulai dari [`AGENTS.md`](AGENTS.md) → [`docs/INDEX.md`](docs/INDEX.md) → [`docs/APP-MAP.md`](docs/APP-MAP.md), lalu gunakan indeks cepat (`docs/SCHEMA-CURRENT-INDEX.md`, `docs/AMENDMENTS-INDEX.md`, `docs/DECISIONS-LOCKED.md`) secara *on-demand*.
 - **Status live, blocker aktif, & log rilis:** [`STATE.md`](STATE.md).
-- **Hirarki kebenaran:** `docs/AMENDMENTS.md` (`A1`–`A101`, buka rentang barisnya lewat `docs/AMENDMENTS-INDEX.md`) mengikat dan menggantikan klausul lama yang diamendemen; semua aturan lain tetap tunduk pada kontrak di bawah ini (`PRD`, `Blueprint`, `UI-UX-Design-Guideline`, `docs/00`–`06`). Kalau kode berbeda dari dokumen sumber **dan** tidak tercantum di `AMENDMENTS.md`, kode itu yang salah.
+- **Hirarki kebenaran:** `docs/AMENDMENTS.md` (`A1`–terbaru, buka rentang barisnya lewat `docs/AMENDMENTS-INDEX.md`) mengikat dan menggantikan klausul lama yang diamendemen; semua aturan lain tetap tunduk pada kontrak di bawah ini (`PRD`, `Blueprint`, `UI-UX-Design-Guideline`, `docs/00`–`06`). Kalau kode berbeda dari dokumen sumber **dan** tidak tercantum di `AMENDMENTS.md`, kode itu yang salah.
 
 Daftar kontrak lengkap (rujukan *on-demand*):
 1. `docs/PRD.md`, `docs/Blueprint.md`, `docs/UI-UX-Design-Guideline-OrderOnline-App.md`

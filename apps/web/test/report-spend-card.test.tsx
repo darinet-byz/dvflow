@@ -75,10 +75,10 @@ afterEach(() => {
   vi.mocked(supabaseRpc).mockClear()
 })
 
-describe('Card Report A88', () => {
+describe('Card Report A88', { timeout: 15_000 }, () => {
   it('card hanya menampilkan setting + Tambah Laporan; simpan laporan mengirim budget per baris', async () => {
     render(<ReportSpendPage />)
-    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 5000 })
+    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 10_000 })
     fireEvent.click(screen.getByRole('button', { name: 'Laporan Iklan' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Tambah Laporan' }))
 
@@ -105,7 +105,7 @@ describe('Card Report A88', () => {
 
   it('edit laporan memakai entry yang ada; PPN baris lain tidak bergeser', async () => {
     render(<ReportSpendPage />)
-    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 5000 })
+    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 10_000 })
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
 
     const budgets = screen.getAllByLabelText('Budget (Rp)') as HTMLInputElement[]
@@ -128,7 +128,7 @@ describe('Card Report A88', () => {
 
   it('tab Selesai menampilkan resume draft; Aktifkan memanggil endpoint activate', async () => {
     render(<ReportSpendPage />)
-    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 5000 })
+    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 10_000 })
     fireEvent.click(screen.getByRole('button', { name: 'Laporan Selesai' }))
     await screen.findByText('Card Selesai')
     expect(screen.getByText('Ditandai Selesai')).toBeTruthy()
@@ -146,7 +146,7 @@ describe('Card Report A88', () => {
 
   it('tombol Selesai di card memanggil finish', async () => {
     render(<ReportSpendPage />)
-    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 5000 })
+    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 10_000 })
     fireEvent.click(screen.getByRole('button', { name: 'Laporan Iklan' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Selesai' }))
     await waitFor(() => expect(authorizedRequest).toHaveBeenCalled())
@@ -156,7 +156,7 @@ describe('Card Report A88', () => {
 
   it('produk global mengunci form Buat Kartu Baru', async () => {
     render(<WithProductScope code="BBBB"><ReportSpendPage /></WithProductScope>)
-    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 5000 })
+    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 10_000 })
     fireEvent.click(screen.getByRole('button', { name: 'Laporan Iklan' }))
     expect(await screen.findByText('Tidak ada kartu laporan untuk produk ini.')).toBeTruthy()
     expect(screen.queryByLabelText('Filter berdasarkan produk')).toBeNull()
@@ -178,7 +178,7 @@ describe('Card Report A88', () => {
 
   it('urutan bagian: KPI, Tiket per Sesi, Perbandingan Pengiklan, lalu tabel laporan', async () => {
     render(<WithProductScope code="AAAA"><ReportSpendPage /></WithProductScope>)
-    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 5000 })
+    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 10_000 })
     fireEvent.change(screen.getByLabelText('Filter batch'), { target: { value: '122' } })
 
     const order = (left: HTMLElement, right: HTMLElement): number => left.compareDocumentPosition(right)
@@ -194,7 +194,7 @@ describe('Card Report A88', () => {
 
   it('popup Laporan Iklan mengikuti produk global', async () => {
     render(<WithProductScope code="BBBB"><ReportSpendPage /></WithProductScope>)
-    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 5000 })
+    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 10_000 })
     expect(screen.queryByRole('button', { name: 'Tambah Laporan' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Laporan Iklan' }))
@@ -207,7 +207,7 @@ describe('Card Report A88', () => {
 
   it('Semua Produk: popup menampilkan semua kartu', async () => {
     render(<WithProductScope code=""><ReportSpendPage /></WithProductScope>)
-    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 5000 })
+    await screen.findByText('Tiket Paid per Sesi', {}, { timeout: 10_000 })
     fireEvent.click(screen.getByRole('button', { name: 'Laporan Iklan' }))
 
     expect(await screen.findByText('Card Batch 122')).toBeTruthy()

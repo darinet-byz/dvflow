@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Baseline MVP 1.0:** Dokumen ini adalah konstitusi awal fase MVP. Untuk pekerjaan saat ini, seluruh aturan kerja dan perubahan pasca-MVP (RBAC dinamis, menu Tim, Export, WA Admin Bot, Citta AI, Product Scope, dll.) tunduk pada **[`AGENTS.md`](../AGENTS.md)** dan **[`docs/AMENDMENTS.md`](AMENDMENTS.md)** (indeks: `docs/AMENDMENTS-INDEX.md`), yang mengikat dan menggantikan klausul MVP yang diamendemen.
+
 # AI AGENT BUILD CONSTITUTION
 ## dvflow
 
