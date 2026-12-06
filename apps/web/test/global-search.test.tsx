@@ -17,7 +17,7 @@ vi.mock('../src/lib/useSession', () => ({
   }),
 }))
 
-const { GlobalSearchDialog } = await import('../src/layout/GlobalSearch')
+const { GlobalSearchButton, GlobalSearchDialog } = await import('../src/layout/GlobalSearch')
 
 afterEach(cleanup)
 
@@ -43,7 +43,24 @@ describe('Pencarian menu global', () => {
     expect(screen.queryByText('Dashboard')).toBeNull()
   })
 
-  it('tetap dapat mencari Logout meskipun grup Akun dipindah ke footer profil', () => {
+  it('A105: tombol pencarian hanya berupa ikon kaca pembesar dan membuka dialog saat diklik', () => {
+    render(
+      <MemoryRouter>
+        <GlobalSearchButton />
+        <GlobalSearchDialog />
+      </MemoryRouter>,
+    )
+
+    const button = screen.getByRole('button', { name: 'Cari menu' })
+    expect(button.textContent?.trim()).toBe('')
+    expect(screen.queryByText(/Cari menu…/)).toBeNull()
+    expect(screen.queryByText('Ctrl K')).toBeNull()
+
+    fireEvent.click(button)
+    expect(screen.getByRole('dialog', { name: 'Cari menu' })).toBeTruthy()
+  })
+
+  it('tetap dapat mencari Logout meskipun menu akun berada di kanan atas header', () => {
     render(
       <MemoryRouter>
         <GlobalSearchDialog />

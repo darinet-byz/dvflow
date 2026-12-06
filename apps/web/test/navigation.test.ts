@@ -47,10 +47,10 @@ describe('sidebar MVP (CLAUDE.md §5)', () => {
     ])
   })
 
-  it('A47: semua seksi berjudul bisa dilipat; Dashboard tetap langsung terlihat', () => {
-    const dashboard = NAV_SECTIONS.find((section) => section.title === undefined)
-    expect(dashboard?.collapsible).toBeUndefined()
-    expect(NAV_SECTIONS.filter((section) => section.title !== undefined).every((section) => section.collapsible === true)).toBe(true)
+  it('A105: seluruh kategori menu tampil penuh tanpa properti collapsible', () => {
+    for (const section of NAV_SECTIONS) {
+      expect('collapsible' in section).toBe(false)
+    }
   })
 
   it('setiap item punya path unik dan absolut', () => {

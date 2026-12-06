@@ -68,7 +68,11 @@ function matchScore(result: SearchResult, query: string): number {
   return 0
 }
 
-export function GlobalSearchButton({ compact = false, className }: { compact?: boolean; className?: string }) {
+/**
+ * A105: tombol pencarian berupa ikon kaca pembesar saja (tanpa bar input),
+ * karena klik langsung membuka dialog pencarian global (`Ctrl+K` tetap aktif).
+ */
+export function GlobalSearchButton({ className }: { compact?: boolean; className?: string }) {
   function open(): void {
     window.dispatchEvent(new Event(OPEN_EVENT))
   }
@@ -78,9 +82,9 @@ export function GlobalSearchButton({ compact = false, className }: { compact?: b
       type="button"
       onClick={open}
       aria-label="Cari menu"
+      title="Cari menu (Ctrl+K)"
       className={cn(
-        'flex items-center gap-2 rounded-[11px] border border-line bg-card px-2.5 text-[12px] font-medium text-ink-soft transition-colors hover:border-primary/40 hover:text-ink',
-        compact ? 'h-9 w-9 justify-center' : 'h-9 w-full justify-start',
+        'grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-card text-ink-soft transition-colors hover:border-primary/40 hover:bg-soft hover:text-ink',
         className,
       )}
     >
@@ -88,12 +92,6 @@ export function GlobalSearchButton({ compact = false, className }: { compact?: b
         <circle cx="11" cy="11" r="7" />
         <path d="M21 21l-4.3-4.3" />
       </svg>
-      {compact ? null : (
-        <>
-          <span className="truncate">Cari menu…</span>
-          <kbd className="ml-auto rounded border border-line px-1.5 py-0.5 text-[10px] text-ink-muted">Ctrl K</kbd>
-        </>
-      )}
     </button>
   )
 }

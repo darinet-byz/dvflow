@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { FieldAppShell } from './FieldAppShell'
 import { GlobalSearchButton, GlobalSearchDialog } from './GlobalSearch'
+import { HeaderAccountMenu } from './HeaderAccountMenu'
 import { ProductScopeLock, ProductScopeOutlet, ProductScopeProvider } from './ProductScope'
 import { ChatWorkspace } from '../pages/chat/ChatWorkspace'
 import { useSession } from '../lib/useSession'
@@ -62,11 +63,9 @@ export function AppShell() {
                 ☰
               </button>
               <p className="text-[14px] font-bold text-ink md:hidden">DVFLOW</p>
-              <div className="ml-auto flex items-center gap-2">
-                <div className="hidden md:block md:w-[280px]">
-                  <GlobalSearchButton />
-                </div>
-                <GlobalSearchButton compact className="md:hidden" />
+              <div className="ml-auto flex items-center gap-2.5">
+                <GlobalSearchButton />
+                <HeaderAccountMenu />
                 {fieldEligible ? (
                   <button
                     type="button"

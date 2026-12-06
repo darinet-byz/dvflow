@@ -1,4 +1,4 @@
-/** Sidebar: menu dikelompokkan per alur kerja atas permintaan pengguna (AMENDMENTS A10, A38, A103). */
+/** Sidebar: menu dikelompokkan per alur kerja atas permintaan pengguna (AMENDMENTS A10, A38, A103, A105). */
 export type NavItem = {
   label: string
   path: string
@@ -14,11 +14,6 @@ export type NavSection = {
   /** Kosong = seksi tanpa judul (Dashboard di paling atas). */
   title?: string
   items: NavItem[]
-  /**
-   * A47: grup yang bisa dilipat di sidebar. Dashboard tetap langsung terlihat;
-   * seksi lain hanya menampilkan judul sampai diklik.
-   */
-  collapsible?: boolean
 }
 
 export const OPERASIONAL_PATH = '/scan-qr'
@@ -34,7 +29,6 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     title: 'Order & Transaksi',
-    collapsible: true,
     items: [
       { label: 'Order', path: '/order', icon: 'receipt', keywords: ['pesanan', 'transaksi', 'order id'] },
       // A103: OTS dipindah ke grup Order & Transaksi.
@@ -47,7 +41,6 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     title: 'Operasional Acara',
-    collapsible: true,
     items: [
       { label: 'Kalender', path: '/kalender', icon: 'calendar-days', keywords: ['kalender', 'jadwal', 'seminar', 'webinar', 'workshop', 'event', 'iklan', 'deadline', 'tayang'] },
       { label: 'Scan QR', path: OPERASIONAL_PATH, icon: 'scan-line', keywords: ['scan', 'kamera', 'checkin', 'tiket'] },
@@ -56,7 +49,6 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     title: 'Iklan & Laporan',
-    collapsible: true,
     items: [
       { label: 'Report Spend Iklan', path: '/report-spend', icon: 'megaphone', keywords: ['laporan', 'iklan', 'spend', 'biaya', 'budget'] },
       // A46: performa per pengiklan (track record + perbandingan).
@@ -69,7 +61,6 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     title: 'Pengaturan Bisnis',
-    collapsible: true,
     items: [
       { label: 'Konfigurasi Produk', path: '/konfigurasi-produk', icon: 'package', keywords: ['produk', 'alias', 'kode'] },
       // A103: gabungan Konfigurasi Zoom & Konfigurasi Barcode / Tiket.
@@ -79,7 +70,6 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     title: 'Tim & Integrasi',
-    collapsible: true,
     items: [
       { label: 'Tim', path: '/add-team', icon: 'users', keywords: ['add team', 'tim', 'anggota', 'user', 'akun', 'pengiklan', 'advertiser', 'kode pengiklan'] },
       { label: 'Konfigurasi Role', path: '/konfigurasi-role', icon: 'shield', keywords: ['role', 'hak akses', 'permission'] },

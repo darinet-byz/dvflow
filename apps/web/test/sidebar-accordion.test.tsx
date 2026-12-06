@@ -1,119 +1,118 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
-/** A47: sidebar accordion — hanya satu grup terbuka, grup halaman aktif otomatis terbuka. */
+/** A105: sidebar full-expanded dengan pemisah kategori jelas + menu akun di kanan atas header. */
+const sessionState = {
+  profile: {
+    user_id: '1',
+    username: 'dev',
+    role: 'owner' as const,
+    role_name: 'Owner',
+    permissions: [] as string[],
+    display_name: 'Dev',
+    avatar_emoji: null as string | null,
+  },
+}
+
 vi.mock('../src/lib/useSession', () => ({
   useSession: () => ({
     status: 'authenticated',
-    profile: {
-      user_id: '1',
-      username: 'dev',
-      role: 'owner',
-      permissions: [],
-      display_name: 'Dev',
-      avatar_emoji: null,
-    },
+    profile: sessionState.profile,
   }),
 }))
 
-// Vitest 4 di Node tidak selalu menyediakan localStorage di jsdom; sidebar hanya butuh API ini.
-const memory = new Map<string, string>()
-Object.defineProperty(window, 'localStorage', {
-  configurable: true,
-  value: {
-    getItem: (key: string) => memory.get(key) ?? null,
-    setItem: (key: string, value: string) => { memory.set(key, value) },
-    removeItem: (key: string) => { memory.delete(key) },
-    clear: () => { memory.clear() },
-  },
+const { Sidebar } = await import('../src/layout/Sidebar')
+const { HeaderAccountMenu, formatAccountGreeting, getTimeGreeting } = await import('../src/layout/HeaderAccountMenu')
+
+afterEach(() => {
+  cleanup()
+  sessionState.profile = {
+    user_id: '1',
+    username: 'dev',
+    role: 'owner',
+    role_name: 'Owner',
+    permissions: [],
+    display_name: 'Dev',
+    avatar_emoji: null,
+  }
 })
 
-const { Sidebar } = await import('../src/layout/Sidebar')
-
-beforeEach(() => window.localStorage.clear())
-afterEach(cleanup)
-
-describe('Sidebar accordion (A47/A103)', () => {
-  it('Dashboard langsung terlihat; grup lain tertutup sampai diklik', () => {
+describe('Sidebar full-expanded (A103/A105)', () => {
+  it('menampilkan seluruh kategori dan menu langsung terbuka tanpa tombol dropdown', () => {
     render(<MemoryRouter initialEntries={['/']}><Sidebar /></MemoryRouter>)
 
-    expect(screen.getByText('Dashboard')).toBeTruthy()
-    const acara = screen.getByRole('button', { name: 'Operasional Acara' })
-    expect(acara.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByText('Scan QR')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toBeTruthy()
+    expect(screen.getByText('Order & Transaksi')).toBeTruthy()
+    expect(screen.getByText('Operasional Acara')).toBeTruthy()
+    expect(screen.getByText('Iklan & Laporan')).toBeTruthy()
+    expect(screen.getByText('Pengaturan Bisnis')).toBeTruthy()
+    expect(screen.getByText('Tim & Integrasi')).toBeTruthy()
 
-    fireEvent.click(acara)
-    expect(acara.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByText('Scan QR')).toBeTruthy()
-    expect(window.localStorage.getItem('dvflow.sidebar.open')).toBe('Operasional Acara')
-  })
-
-  it('membuka grup lain menutup grup sebelumnya', () => {
-    render(<MemoryRouter initialEntries={['/']}><Sidebar /></MemoryRouter>)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Operasional Acara' }))
-    expect(screen.getByText('Scan QR')).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Order & Transaksi' }))
+    // Anak menu lintas kategori langsung terlihat tanpa klik toggle.
     expect(screen.getByRole('link', { name: 'Order' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'OTS' })).toBeTruthy()
-    expect(screen.queryByText('Scan QR')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Scan QR' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Performa / Analitik' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Zoom & Tiket' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'WA Bot & Citta AI' })).toBeTruthy()
+
+    // Tidak ada lagi tombol accordion ataupun tombol profil di dalam Sidebar.
+    expect(screen.queryByRole('button', { name: 'Operasional Acara' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Menu akun' })).toBeNull()
   })
 
-  it('grup halaman aktif otomatis terbuka', async () => {
-    render(<MemoryRouter initialEntries={['/performa']}><Sidebar /></MemoryRouter>)
-    expect(await screen.findByText('Performa / Analitik')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Iklan & Laporan/ }).getAttribute('aria-expanded')).toBe('true')
-  })
-
-  it('A55: anak menu accordion menjorok dengan garis pemandu, Dashboard tetap rata', () => {
+  it('memisahkan kategori secara visual dengan garis & jarak yang jelas serta item rata kiri', () => {
     render(<MemoryRouter initialEntries={['/']}><Sidebar /></MemoryRouter>)
 
-    const dashboardList = screen.getByText('Dashboard').closest('li')!.parentElement!
-    expect(dashboardList.className.split(/\s+/)).not.toContain('ml-2')
+    const kategori = screen.getByText('Operasional Acara')
+    const section = kategori.closest('section')
+    expect(section).not.toBeNull()
+    expect(section!.className.split(/\s+/)).toEqual(expect.arrayContaining(['mt-4', 'pt-4', 'border-t', 'border-line']))
+    expect(kategori.className.split(/\s+/)).toEqual(expect.arrayContaining(['uppercase', 'font-bold', 'text-ink-soft']))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Operasional Acara' }))
-    const childList = screen.getByText('Scan QR').closest('li')!.parentElement!
-    const childClasses = childList.className.split(/\s+/)
-    expect(childClasses).toContain('ml-2')
-    expect(childClasses).toContain('pl-2')
-    expect(childClasses).toContain('border-l')
-    expect(childClasses).toContain('border-primary/20')
+    const childList = screen.getByRole('link', { name: 'Scan QR' }).closest('li')!.parentElement!
+    expect(childList.className.split(/\s+/)).not.toContain('ml-2')
   })
 
-  it('A49/A99: item nonaktif lebih besar dan gelap; menu aktif lavender soft', () => {
+  it('A49/A99: menu aktif memakai lavender soft, item nonaktif gelap dengan hover ringan', () => {
     render(<MemoryRouter initialEntries={['/']}><Sidebar /></MemoryRouter>)
 
-    const active = screen.getByText('Dashboard').closest('a')
-    expect(active).not.toBeNull()
-    const activeClasses = active!.className.split(/\s+/)
+    const active = screen.getByRole('link', { name: 'Dashboard' })
+    const activeClasses = active.className.split(/\s+/)
     expect(activeClasses).toContain('text-[12px]')
     expect(activeClasses).not.toContain('uppercase')
     expect(activeClasses).toContain('bg-primary-soft')
     expect(activeClasses).toContain('text-ink')
 
-    const accordion = screen.getByRole('button', { name: 'Operasional Acara' })
-    const accordionClasses = accordion.className.split(/\s+/)
-    expect(accordionClasses).toContain('text-[12px]')
-    expect(accordionClasses).toContain('text-ink')
-    expect(accordionClasses).not.toContain('text-ink-soft')
-
-    fireEvent.click(accordion)
-    const inactive = screen.getByText('Scan QR').closest('a')
-    expect(inactive).not.toBeNull()
-    const inactiveClasses = inactive!.className.split(/\s+/)
+    const inactive = screen.getByRole('link', { name: 'Scan QR' })
+    const inactiveClasses = inactive.className.split(/\s+/)
     expect(inactiveClasses).toContain('text-[12px]')
     expect(inactiveClasses).toContain('text-ink')
     expect(inactiveClasses).toContain('hover:bg-primary/10')
   })
+})
 
-  it('A103: kartu profil footer membuka popover Profil & Ganti Password dan Logout', () => {
-    render(<MemoryRouter initialEntries={['/']}><Sidebar /></MemoryRouter>)
+describe('HeaderAccountMenu di pojok kanan atas (A105)', () => {
+  it('menghitung sapaan waktu lokal dengan benar', () => {
+    expect(getTimeGreeting(new Date(2026, 11, 6, 7, 30))).toBe('Pagi')
+    expect(getTimeGreeting(new Date(2026, 11, 6, 12, 0))).toBe('Siang')
+    expect(getTimeGreeting(new Date(2026, 11, 6, 16, 15))).toBe('Sore')
+    expect(getTimeGreeting(new Date(2026, 11, 6, 20, 0))).toBe('Malam')
+    expect(getTimeGreeting(new Date(2026, 11, 6, 2, 0))).toBe('Malam')
+    expect(formatAccountGreeting('Budi', new Date(2026, 11, 6, 8, 0))).toBe('Hai, Budi. Selamat Pagi!')
+  })
 
-    expect(screen.queryByRole('button', { name: 'Akun' })).toBeNull()
+  it('menampilkan sapaan + avatar dan membuka dropdown Profil & Ganti Password serta Logout', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <HeaderAccountMenu now={new Date(2026, 11, 6, 8, 0)} />
+      </MemoryRouter>,
+    )
+
     const trigger = screen.getByRole('button', { name: 'Menu akun' })
+    expect(trigger.textContent).toContain('Hai, Dev. Selamat Pagi!')
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
 
     fireEvent.click(trigger)

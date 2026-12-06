@@ -37,8 +37,8 @@ vi.mock('../src/lib/useSession', () => ({
 
 // Fokus tes ini adalah scope produk; komponen global lain cukup menjadi penanda.
 vi.mock('../src/layout/GlobalSearch', () => ({
-  GlobalSearchButton: ({ compact }: { compact?: boolean }) => (
-    <button type="button" data-testid={compact ? 'search-compact' : 'search-full'}>Cari menu</button>
+  GlobalSearchButton: () => (
+    <button type="button" data-testid="search-icon">Cari menu</button>
   ),
   GlobalSearchDialog: () => null,
 }))
@@ -179,7 +179,7 @@ describe('product scope: layar pilih full-screen', () => {
     renderShell('/')
     expect(await screen.findByText('Pilih Produk Dulu')).toBeTruthy()
     expect(screen.queryByRole('navigation', { name: 'Menu utama' })).toBeNull()
-    expect(screen.queryByTestId('search-full')).toBeNull()
+    expect(screen.queryByTestId('search-icon')).toBeNull()
     expect(screen.queryByText('Halaman tanpa scope')).toBeNull()
     expect(await screen.findByRole('button', { name: /KM/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /SO/ })).toBeTruthy()
@@ -221,8 +221,10 @@ describe('product scope: layar pilih full-screen', () => {
     expect(mainNav()).toBeTruthy()
     expect(screen.getByText('Kuliner Masteri')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Ganti produk/ })).toBeTruthy()
-    expect(screen.getByTestId('search-full')).toBeTruthy()
-    expect(within(mainNav()).queryByTestId('search-full')).toBeNull()
+    expect(screen.getByTestId('search-icon')).toBeTruthy()
+    expect(within(mainNav()).queryByTestId('search-icon')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Menu akun' })).toBeTruthy()
+    expect(within(mainNav()).queryByRole('button', { name: 'Menu akun' })).toBeNull()
     expect(stored()?.code).toBe('KM')
   })
 

@@ -2632,3 +2632,27 @@ Pengguna melaporkan dua kendala operasional: (1) setelah menambah alias baru di 
 - Tes: perluasan `packages/api/test/aliases-and-multiconnection.test.ts`, `packages/api/test/team-manage.test.ts`, `apps/web/test/order-unmapped.test.tsx`, `apps/web/test/team-manage.test.tsx`, serta penyesuaian `apps/web/test/render-p9.test.tsx`.
 
 
+
+## A105 - Sidebar Full-Expanded, Tombol Ikon Pencarian, dan Menu Profil Pojok Kanan Atas (6 Desember 2026)
+
+Pengguna meminta penyederhanaan tampilan navigasi utama dan header desktop/web: (1) seluruh menu sidebar ditampilkan penuh tanpa dropdown/accordion dengan pengkategorian dan jarak antar kategori yang tegas; (2) bar pencarian di kanan atas diganti menjadi tombol ikon kaca pembesar saja karena klik langsung membuka dialog pencarian global; (3) profil akun dipindahkan dari footer sidebar ke pojok kanan atas header di sebelah tombol pencarian dengan sapaan waktu (`Hai, {nama}. Selamat Pagi!`), ikon profil, `Profil & Ganti Password`, dan `Logout`.
+
+### Keputusan
+
+- **Sidebar Full-Expanded (`Sidebar.tsx`, `navigation.ts`):**
+  - Properti `collapsible` dan state accordion (`dvflow.sidebar.open`, tombol toggle, chevron) dihapus; seluruh kategori dan item menu yang diizinkan role langsung tampil penuh (menggantikan perilaku lipat `A47` dan indentasi anak accordion `A55`).
+  - Urutan kategori (`A103`), hak akses RBAC ketat (kategori kosong tidak tampil), warna menu aktif soft (`A99`: `bg-primary-soft text-ink`, hover `hover:bg-primary/10`), serta pemisahan visual `Reset Data` (`danger: true`) tetap dipertahankan.
+  - Antar kategori dipisahkan tegas dengan garis tipis & jarak lega (`mt-4 border-t border-line pt-4`); header kategori memakai gaya *eyebrow* (`text-[11px] font-bold uppercase tracking-[0.06em] text-ink-soft`) sementara item menu tetap Title Case (`text-[12px] font-medium text-ink`, `min-h-9`, rata kiri bersih).
+- **Tombol Ikon Pencarian (`GlobalSearch.tsx`, `AppShell.tsx`):**
+  - `GlobalSearchButton` di header diubah menjadi tombol ikon kaca pembesar bulat (`h-9 w-9`) tanpa bar input `Cari menu…` maupun badge `Ctrl K` di permukaan header (tooltip `title="Cari menu (Ctrl+K)"` serta pintasan `Ctrl+K`/`Cmd+K` dan `GlobalSearchDialog` tetap bekerja).
+- **Profil Pojok Kanan Atas (`HeaderAccountMenu.tsx`, `AppShell.tsx`):**
+  - Kartu profil footer dihapus dari `Sidebar.tsx` dan dipindahkan ke komponen baru `HeaderAccountMenu.tsx` di sebelah kanan `GlobalSearchButton` pada `<header>` `AppShell.tsx`.
+  - Menampilkan sapaan waktu lokal dinamis `Hai, {display_name}. Selamat {Pagi|Siang|Sore|Malam}!` (`04–10` Pagi, `11–14` Siang, `15–17` Sore, `18–03` Malam) + avatar profil (pada layar sempit `< 640px`, teks sapaan tampil di bagian atas dropdown agar header HP tidak sesak).
+  - Dropdown profil membuka ke bawah dengan header ringkas (`display_name` & label role), menu **`Profil & Ganti Password`** (mengikuti izin `/profil`), dan **`Logout`**.
+- `FieldAppShell.tsx` (Apps Lapangan HP) tetap mempertahankan header ringkas dengan ikon pencarian & menu akun di pojok kanan atas.
+- Tanpa perubahan route, RBAC, API, maupun migrasi database (`schema_version` tetap **96**).
+
+### Implementasi
+
+- Web layout: `apps/web/src/layout/HeaderAccountMenu.tsx` (baru), `apps/web/src/layout/navigation.ts`, `Sidebar.tsx`, `GlobalSearch.tsx`, `AppShell.tsx`.
+- Tes: update `apps/web/test/navigation.test.ts`, `sidebar-accordion.test.tsx`, `global-search.test.tsx`, `product-scope.test.tsx`, `team-zoom.test.tsx`.
