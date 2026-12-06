@@ -13,6 +13,7 @@ const sessionState = {
     permissions: [] as string[],
     display_name: 'Dev',
     avatar_emoji: null as string | null,
+    advertiser_salutation: null as string | null,
   },
 }
 
@@ -36,6 +37,7 @@ afterEach(() => {
     permissions: [],
     display_name: 'Dev',
     avatar_emoji: null,
+    advertiser_salutation: null,
   }
 })
 
@@ -95,24 +97,31 @@ describe('Sidebar full-expanded (A103/A105)', () => {
 })
 
 describe('HeaderAccountMenu di pojok kanan atas (A105)', () => {
-  it('menghitung sapaan waktu lokal dengan benar', () => {
+  it('menghitung sapaan waktu lokal dengan format Title Case dan sapaan pengiklan', () => {
     expect(getTimeGreeting(new Date(2026, 11, 6, 7, 30))).toBe('Pagi')
     expect(getTimeGreeting(new Date(2026, 11, 6, 12, 0))).toBe('Siang')
     expect(getTimeGreeting(new Date(2026, 11, 6, 16, 15))).toBe('Sore')
     expect(getTimeGreeting(new Date(2026, 11, 6, 20, 0))).toBe('Malam')
     expect(getTimeGreeting(new Date(2026, 11, 6, 2, 0))).toBe('Malam')
-    expect(formatAccountGreeting('Budi', new Date(2026, 11, 6, 8, 0))).toBe('Hai, Budi. Selamat Pagi!')
+    expect(formatAccountGreeting('zul', new Date(2026, 11, 6, 12, 30), 'mas')).toBe('Hai Mas Zul, Selamat Siang!')
+    expect(formatAccountGreeting('mas zul', new Date(2026, 11, 6, 12, 30), 'Mas')).toBe('Hai Mas Zul, Selamat Siang!')
+    expect(formatAccountGreeting('budi santoso', new Date(2026, 11, 6, 8, 0), null)).toBe('Hai Budi Santoso, Selamat Pagi!')
   })
 
   it('menampilkan sapaan + avatar dan membuka dropdown Profil & Ganti Password serta Logout', () => {
+    sessionState.profile = {
+      ...sessionState.profile,
+      display_name: 'zul',
+      advertiser_salutation: 'mas',
+    }
     render(
       <MemoryRouter initialEntries={['/']}>
-        <HeaderAccountMenu now={new Date(2026, 11, 6, 8, 0)} />
+        <HeaderAccountMenu now={new Date(2026, 11, 6, 13, 0)} />
       </MemoryRouter>,
     )
 
     const trigger = screen.getByRole('button', { name: 'Menu akun' })
-    expect(trigger.textContent).toContain('Hai, Dev. Selamat Pagi!')
+    expect(trigger.textContent).toContain('Hai Mas Zul, Selamat Siang!')
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
 
     fireEvent.click(trigger)

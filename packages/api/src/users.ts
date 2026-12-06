@@ -47,6 +47,8 @@ export type Profile = {
   /** A20: pengiklan yang dipegang akun Advertiser. */
   advertiser_code?: string | null
   advertiser_name?: string | null
+  /** A90/A105: sapaan pengiklan (mis. "Mas") untuk sapaan header. */
+  advertiser_salutation?: string | null
   permissions?: string[]
 }
 
@@ -117,12 +119,16 @@ export async function buildUserProfile(
 
   const [roleRow] = await context.db.selectRows<{ name: string }>('app_roles', { id: `eq.${user.role}` }, 'name')
 
-  let advertiser: { code: string; name: string } | null = null
+  let advertiser: { code: string; name: string; salutation?: string | null } | null = null
   if (userId && !isMasterAdminRole(user.role)) {
     const rows = await context.db.selectRows<{ advertiser_id: string | null }>('users', { id: `eq.${userId}` }, 'advertiser_id')
     const advertiserId = rows[0]?.advertiser_id
     if (advertiserId) {
-      advertiser = (await context.db.selectRows<{ code: string; name: string }>('advertisers', { id: `eq.${advertiserId}` }, 'code,name'))[0] ?? null
+      advertiser = (await context.db.selectRows<{ code: string; name: string; salutation?: string | null }>(
+        'advertisers',
+        { id: `eq.${advertiserId}` },
+        'code,name,salutation',
+      ))[0] ?? null
     }
   }
 
@@ -137,6 +143,7 @@ export async function buildUserProfile(
     allowed_product_codes,
     advertiser_code: advertiser?.code ?? null,
     advertiser_name: advertiser?.name ?? null,
+    advertiser_salutation: advertiser?.salutation ?? null,
     permissions,
   }
 }

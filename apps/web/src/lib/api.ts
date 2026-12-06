@@ -127,6 +127,8 @@ export type Profile = {
   /** A20: pengiklan yang dipegang akun Advertiser. */
   advertiser_code?: string | null
   advertiser_name?: string | null
+  /** A90/A105: sapaan pengiklan (mis. "Mas") untuk sapaan header. */
+  advertiser_salutation?: string | null
   permissions?: string[]
 }
 

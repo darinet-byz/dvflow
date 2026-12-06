@@ -15,15 +15,47 @@ export function getTimeGreeting(date: Date = new Date()): TimeGreeting {
   return 'Malam'
 }
 
-export function formatAccountGreeting(displayName: string, date: Date = new Date()): string {
-  return `Hai, ${displayName}. Selamat ${getTimeGreeting(date)}!`
+/** Kapital setiap kata (Title Case) dengan merapikan spasi berlebih. */
+export function toTitleCase(value: string): string {
+  return value
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word.length > 0)
+    .map((word) => word.slice(0, 1).toLocaleUpperCase('id') + word.slice(1).toLocaleLowerCase('id'))
+    .join(' ')
+}
+
+/**
+ * Gabungkan sapaan pengiklan (`advertisers.salutation`, mis. "Mas") dengan nama tampilan
+ * dalam format Title Case (mis. "Mas Zul"), tanpa menggandakan bila nama sudah diawali sapaan.
+ */
+export function formatAddressedName(displayName: string, salutation?: string | null): string {
+  const cleanName = toTitleCase(displayName)
+  const cleanSalutation = toTitleCase(salutation ?? '')
+  if (cleanSalutation === '') return cleanName
+  if (cleanName === '') return cleanSalutation
+
+  const lowerName = cleanName.toLocaleLowerCase('id')
+  const lowerSalutation = cleanSalutation.toLocaleLowerCase('id')
+  if (lowerName === lowerSalutation || lowerName.startsWith(`${lowerSalutation} `)) {
+    return cleanName
+  }
+  return `${cleanSalutation} ${cleanName}`
+}
+
+export function formatAccountGreeting(
+  displayName: string,
+  date: Date = new Date(),
+  salutation?: string | null,
+): string {
+  return `Hai ${formatAddressedName(displayName, salutation)}, Selamat ${getTimeGreeting(date)}!`
 }
 
 /**
  * Menu akun di pojok kanan atas header (A105).
  *
- * Menampilkan sapaan waktu + ikon profil di sebelah kanan tombol pencarian,
- * dengan dropdown `Profil & Ganti Password` dan `Logout`.
+ * Menampilkan sapaan waktu (memakai sapaan pengiklan bila ada, Title Case) + ikon profil
+ * di sebelah kanan tombol pencarian, dengan dropdown `Profil & Ganti Password` dan `Logout`.
  */
 export function HeaderAccountMenu({ now }: { now?: Date }) {
   const { profile } = useSession()
@@ -47,7 +79,8 @@ export function HeaderAccountMenu({ now }: { now?: Date }) {
   if (profile === null) return null
 
   const greetingPeriod = getTimeGreeting(now)
-  const greetingText = `Hai, ${profile.display_name}. Selamat ${greetingPeriod}!`
+  const addressedName = formatAddressedName(profile.display_name, profile.advertiser_salutation)
+  const greetingText = `Hai ${addressedName}, Selamat ${greetingPeriod}!`
   const roleLabel = profile.role_name ?? ROLE_LABELS[profile.role] ?? profile.role
   const avatarText = profile.avatar_emoji ?? profile.display_name.slice(0, 1).toUpperCase()
 
@@ -62,7 +95,7 @@ export function HeaderAccountMenu({ now }: { now?: Date }) {
         className="flex h-9 items-center gap-2 rounded-full border border-line bg-card pl-1 pr-2 text-left transition-colors hover:border-primary/40 hover:bg-soft sm:pl-3"
       >
         <span className="hidden max-w-[260px] truncate text-[12px] font-medium text-ink sm:inline">
-          Hai, <span className="font-semibold">{profile.display_name}</span>. Selamat {greetingPeriod}!
+          Hai <span className="font-semibold">{addressedName}</span>, Selamat {greetingPeriod}!
         </span>
         <span
           aria-hidden="true"
