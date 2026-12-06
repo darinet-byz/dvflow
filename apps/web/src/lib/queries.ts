@@ -14,6 +14,13 @@ export { CONFIG_CACHE_TTL_MS, invalidateConfigCaches } from './config-cache'
  * ditegakkan server, dan ringkasan dihitung dari himpunan yang sama.
  */
 
+export type DashboardSourceRow = {
+  paid: number
+  paid_tickets: number
+  gross_amount: number
+  sudah_hadir: number
+}
+
 export type DashboardSummary = {
   leads: number
   paid: number
@@ -30,6 +37,11 @@ export type DashboardSummary = {
   sudah_hadir: number
   belum_hadir: number
   attendance_rate: number | null
+  /** A108: ringkasan per sumber (Via Iklan & OTS) dihitung dalam 1 pass RPC yang sama. */
+  by_source?: {
+    orderonline: DashboardSourceRow
+    ots: DashboardSourceRow
+  }
 }
 
 /**
@@ -409,7 +421,7 @@ export async function fetchConfigLists(options: { fresh?: boolean } = {}): Promi
   const version = configListsCache.nextVersion()
   const request = (async () => {
     const [products, advertisers, eventTypes, sessions, feeRules] = await Promise.all([
-      supabaseSelect<CodeRow>('products', { active: 'is.true' }, 'code,name'),
+      fetchProductOptions({ fresh }),
       supabaseSelect<CodeRow>('advertisers', { active: 'is.true' }, 'code,name'),
       supabaseSelect<EventTypeRow>('event_types', { active: 'is.true' }, 'code,name,kind'),
       supabaseSelect<CodeRow>('sessions_config', { active: 'is.true' }, 'code,name'),
@@ -417,7 +429,7 @@ export async function fetchConfigLists(options: { fresh?: boolean } = {}): Promi
     ])
 
     return {
-      products: toOptions(products),
+      products,
       advertisers: toOptions(advertisers),
       eventTypes: toOptions(eventTypes),
       // orders.event_type diturunkan dari kind (Seminar Offline/Webinar Online/Hybrid), bukan

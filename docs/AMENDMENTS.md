@@ -2697,3 +2697,31 @@ Pengguna meminta pilihan **Produk** pada halaman **Template Follow Up** (`/templ
 
 - Web: `apps/web/src/lib/product-scope.ts`, `apps/web/src/pages/follow-up/FollowUpTemplatePage.tsx`.
 - Tes: `apps/web/test/follow-up.test.tsx`, `apps/web/test/product-scope.test.tsx`.
+
+---
+
+## A108 — Optimasi Performa Dashboard Skala 50.000+ Order (Single-Pass `dashboard_summary` + Indeks Komposit)
+
+**Melengkapi & menggantikan sebagian:** `A100` (pemuatan bertahap tabel pembanding Dashboard ronde ke-2) dan implementasi `dashboard_summary` (`0065_presensi_tiket_dan_checkin_bertahap.sql` + `20261106062419_ots_source_separation.sql`).
+
+**Masalah di lapangan (terukur pada 5.120 order produksi):**
+1. Setiap kali memilih atau mengganti produk, `DashboardPage` memanggil `dashboard_summary` **3 kali dalam 2 ronde sekuensial** — ronde ke-2 memanggil `source: 'orderonline'` (100% duplikat ronde ke-1) dan `source: 'ots'` (~3,67 detik di DB saja, 4–5 detik di browser).
+2. `dashboard_summary` masih `SECURITY INVOKER`, sehingga menjalankan RLS `orders_select_app_users` (`can_access_order` + hingga 5x `has_permission`) pada setiap baris `orders` yang dipindai.
+3. Tiga correlated subquery ke `attendance_events` dieksekusi untuk setiap baris `orders` (termasuk 58% order `Pending`/`Cancelled` yang tidak pernah dipakai untuk metrik kehadiran).
+4. Tabel `orders` belum memiliki composite index `(product_code, order_date DESC)`, `(source, order_date DESC)`, maupun partial index `(product_code, normalize_batch(effective_batch))` untuk `Paid`, dan `attendance_events` belum memiliki covering index `(order_id, attendance_type)`.
+
+**Amendemen (`20261206160000_dashboard_perf_and_indexes.sql`, `schema_version = 97`):**
+1. **4 Indeks Komposit Additive (tanpa mutasi data):**
+   - `orders_product_order_date_idx ON public.orders (product_code, (coalesce(source_created_at, created_at)) desc)`
+   - `orders_source_order_date_idx ON public.orders (source, (coalesce(source_created_at, created_at)) desc)`
+   - `orders_product_effective_batch_paid_idx ON public.orders (product_code, public.normalize_batch(effective_batch)) WHERE app_status = 'Paid' AND product_parse_status = 'valid'`
+   - `attendance_events_order_id_type_idx ON public.attendance_events (order_id, attendance_type)`
+2. **`public.dashboard_summary(...)` Single-Pass `SECURITY DEFINER`:**
+   - Signature 10 parameter dan seluruh field root JSONB tetap 100% kompatibel; hak `EXECUTE` tetap hanya untuk `authenticated` (dicabut dari `public`/`anon`).
+   - Cek `has_permission('operasional.dashboard')` dan resolusi hak produk aktor (`users` + `user_product_access`, identik `actor_can_product` / `A44`, fail-closed) dilakukan **1x di awal fungsi** (dengan fast-path 0 scan bila produk di luar izin).
+   - **Dynamic predicate pruning:** hanya menyusun klausa `WHERE` untuk parameter aktif (menghilangkan catch-all 9 kolom `ILIKE` saat pencarian kosong; pre-evaluasi batas tanggal WIB `timestamptz` sekali sebelum `EXECUTE`).
+   - **1x `LEFT JOIN` agregasi `attendance_events`** khusus untuk order `Paid` yang lolos filter (memanfaatkan covering index `(order_id, attendance_type)`).
+   - Mengembalikan field tambahan **`by_source`** (`{ orderonline: { paid, paid_tickets, gross_amount, sudah_hadir }, ots: { ... } }`) dari 1 scan tabel `orders` yang sama.
+3. **Frontend (`DashboardPage.tsx` & `queries.ts`):**
+   - `DashboardPage` kini hanya memanggil `fetchDashboardSummary` **1 kali** dan langsung merender KPI utama sekaligus tabel **Ringkasan per Sumber** dari `data.by_source` (dengan fallback defensif bila `by_source` tidak ada).
+   - `fetchConfigLists()` memanfaatkan `fetchProductOptions({ fresh })` sehingga daftar `products` yang sudah di-cache layar Pilih Produk tidak di-query ulang saat pertama masuk Dashboard.

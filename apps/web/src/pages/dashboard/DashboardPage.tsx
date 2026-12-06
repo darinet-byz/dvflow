@@ -37,17 +37,20 @@ export function DashboardPage() {
     [appliedKey],
   )
 
-  // A100: tabel pembanding dimuat setelah KPI utama selesai supaya angka utama
-  // muncul lebih dulu. Saat filter sudah punya data (reload), pembanding boleh
-  // berjalan bersamaan agar perubahan filter tetap terasa responsif.
-  const comparisonKey = JSON.stringify({ ...state.applied, source: '' })
-  const comparison = useAsyncData(
-    (signal) => (data === null ? Promise.resolve(null) : Promise.all([
-      fetchDashboardSummary({ ...state.applied, source: 'orderonline' }, signal),
-      fetchDashboardSummary({ ...state.applied, source: 'ots' }, signal),
-    ])),
-    [comparisonKey, data !== null],
-  )
+  // A108: Ringkasan per Sumber dikembalikan langsung oleh 1 panggilan single-pass
+  // `dashboard_summary` (`by_source`), menghapus 2 panggilan RPC ronde ke-2.
+  const sourceRows = data === null
+    ? null
+    : data.by_source !== undefined
+      ? [data.by_source.orderonline, data.by_source.ots]
+      : [
+        state.applied.source === 'ots'
+          ? { paid: 0, paid_tickets: 0, gross_amount: 0, sudah_hadir: 0 }
+          : { paid: data.paid, paid_tickets: data.paid_tickets ?? data.paid, gross_amount: data.gross_amount, sudah_hadir: data.sudah_hadir },
+        state.applied.source === 'ots'
+          ? { paid: data.paid, paid_tickets: data.paid_tickets ?? data.paid, gross_amount: data.gross_amount, sudah_hadir: data.sudah_hadir }
+          : { paid: 0, paid_tickets: 0, gross_amount: 0, sudah_hadir: 0 },
+      ]
 
 
   return (
@@ -65,19 +68,21 @@ export function DashboardPage() {
       <p className="mt-3 text-[13px] text-ink-soft">Menampilkan {sourceLabel}. Via Iklan adalah pendaftaran melalui form OrderOnline; atribusi iklan mengikuti filter pengiklan.</p>
       {state.applied.source === 'ots' ? <p className="mt-2 text-[13px] text-ink-soft">OTS dicatat setelah lunas dan langsung check-in. Rasio OTS bukan indikator performa iklan.</p> : null}
       {state.applied.advertiserCode ? <p className="mt-2 text-[13px] text-ink-soft">OTS tidak memiliki pengiklan, sehingga tidak masuk hasil filter pengiklan ini.</p> : null}
-      <Card className="mt-4">
-        <CardHeader title="Ringkasan per Sumber" description="Mengikuti seluruh filter di atas kecuali Sumber Pendaftaran. Omzet dan tiket hanya dari transaksi Paid." />
-        {comparison.error ? <ErrorState message={comparison.error} action={<Button onClick={comparison.reload}>Coba lagi</Button>} /> : comparison.loading || !comparison.data ? <Skeleton height={90} /> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-[13px]"><thead><tr>{['Sumber', 'Transaksi Paid', 'Tiket Terjual', 'Omzet Gross', 'Tiket Hadir'].map(label => <th className="p-2" key={label}>{label}</th>)}</tr></thead>
-              <tbody>{comparison.data.map((item, index) => <tr className="border-t border-line" key={index}>
-                <td className="p-2"><Link className="font-semibold text-primary underline" to={`/order?${new URLSearchParams({ ...state.applied, appStatus: 'Paid', source: index === 0 ? 'orderonline' : 'ots' })}`}>{index === 0 ? 'Via Iklan' : 'OTS'}</Link></td>
-                <td className="p-2">{formatCount(item.paid)}</td><td className="p-2">{formatCount(item.paid_tickets ?? 0)}</td><td className="p-2">{formatMoney(item.gross_amount)}</td><td className="p-2">{formatCount(item.sudah_hadir)}</td>
-              </tr>)}</tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+      {error !== null ? null : (
+        <Card className="mt-4">
+          <CardHeader title="Ringkasan per Sumber" description="Mengikuti seluruh filter di atas kecuali Sumber Pendaftaran. Omzet dan tiket hanya dari transaksi Paid." />
+          {loading || sourceRows === null ? <Skeleton height={90} /> : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[13px]"><thead><tr>{['Sumber', 'Transaksi Paid', 'Tiket Terjual', 'Omzet Gross', 'Tiket Hadir'].map(label => <th className="p-2" key={label}>{label}</th>)}</tr></thead>
+                <tbody>{sourceRows.map((item, index) => <tr className="border-t border-line" key={index}>
+                  <td className="p-2"><Link className="font-semibold text-primary underline" to={`/order?${new URLSearchParams({ ...state.applied, appStatus: 'Paid', source: index === 0 ? 'orderonline' : 'ots' })}`}>{index === 0 ? 'Via Iklan' : 'OTS'}</Link></td>
+                  <td className="p-2">{formatCount(item.paid)}</td><td className="p-2">{formatCount(item.paid_tickets)}</td><td className="p-2">{formatMoney(item.gross_amount)}</td><td className="p-2">{formatCount(item.sudah_hadir)}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
 
       {error === null ? null : (
         <div className="mt-4">

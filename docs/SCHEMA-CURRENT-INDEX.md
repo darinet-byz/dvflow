@@ -3,8 +3,8 @@
 > **Auto-generated** oleh `npm run docs:index` (`scripts/generate-indexes.mjs`). Jangan edit manual.
 > **Cara pakai:** Saat butuh cek definisi tabel/RPC, lihat file migrasi **TERAKHIR** + nomor baris exact di tabel ini — **DILARANG** memindai seluruh 96+ file migrasi.
 
-- **Total file migrasi:** 96 (`0001_extensions.sql` .. `20261126150000_orders_page_attendance_paged.sql`)
-- **`public.schema_version()` tertinggi:** **96** (`20261126150000_orders_page_attendance_paged.sql`)
+- **Total file migrasi:** 97 (`0001_extensions.sql` .. `20261206160000_dashboard_perf_and_indexes.sql`)
+- **`public.schema_version()` tertinggi:** **97** (`20261206160000_dashboard_perf_and_indexes.sql`)
 - **Tabel aktif:** 44 | **Fungsi/RPC aktif:** 119
 
 ---
@@ -109,7 +109,7 @@
 | `checkin_seminar` | `0066_presensi_operator_dan_koreksi_manual.sql` | L41-L217 | 6x | `(p_order_id text, p_source text, p_scanner_user_id uuid, p_tickets integer default null)` |
 | `current_advertiser_id` | `0037_advertiser_role.sql` | L35-L37 | 1x | `()` |
 | `dashboard_session_summary` | `0064_dashboard_session_summary.sql` | L23-L151 | 1x | `(p_product_code text, p_batch text, p_event_type text default null, p_search text defau...)` |
-| `dashboard_summary` | `0065_presensi_tiket_dan_checkin_bertahap.sql` | L776-L884 | 8x | `(p_search text DEFAULT NULL::text, p_date_from date DEFAULT NULL::date, p_date_to date ...)` |
+| `dashboard_summary` | `20261206160000_dashboard_perf_and_indexes.sql` | L30-L314 | 9x | `(p_search text default null::text, p_date_from date default null::date, p_date_to date ...)` |
 | `delete_ad_spend_card` | `20261121170000_ad_spend_resumes.sql` | L530-L550 | 2x | `(p_actor uuid, p_card_id uuid)` |
 | `delete_ad_spend_entry` | `20261121170000_ad_spend_resumes.sql` | L392-L421 | 1x | `(p_actor uuid, p_entry_id uuid)` |
 | `delete_ad_spend_report` | `20261121170000_ad_spend_resumes.sql` | L555-L592 | 3x | `(p_actor uuid, p_id uuid)` |
@@ -163,7 +163,7 @@
 | `save_role_permissions` | `0058_team_manage_delegation.sql` | L217-L264 | 5x | `(p_actor uuid, p_role text, p_permissions text[], p_create boolean default false, p_nam...)` |
 | `save_seminar_ticket` | `0027_permission_enforcement.sql` | L967-L994 | 2x | `(p_actor uuid, p_scope_key text, p_value_json text)` |
 | `save_webinar_destination` | `0027_permission_enforcement.sql` | L948-L966 | 2x | `(p_actor uuid, p_product_raw text, p_destination text)` |
-| `schema_version` | `20261126150000_orders_page_attendance_paged.sql` | L11-L12 | 68x | `()` |
+| `schema_version` | `20261206160000_dashboard_perf_and_indexes.sql` | L12-L13 | 69x | `()` |
 | `send_chat_message` | `20261116120000_chat_dan_kalender_event.sql` | L309-L419 | 1x | `(p_actor uuid, p_role_id text, p_recipient_id uuid, p_all boolean, p_body text)` |
 | `set_advertiser_products` | `20261121150000_product_assignment_sync.sql` | L428-L468 | 2x | `(p_advertiser_id uuid, p_product_ids uuid[])` |
 | `set_advertiser_status` | `0059_status_pages.sql` | L208-L259 | 1x | `(p_advertiser_id uuid, p_status text)` |

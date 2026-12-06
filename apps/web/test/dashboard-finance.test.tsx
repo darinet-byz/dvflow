@@ -13,6 +13,10 @@ vi.mock('../src/lib/queries', async (importOriginal) => {
       leads: 10, paid: 6, paid_tickets: 9, pending: 3, cancelled: 1, conversion_rate: 0.6,
       gross_amount: 750436, tax_amount: 9250, epayment_tax_amount: 440, platform_fee_amount: 4500, net_amount: 736246,
       sudah_hadir: 2, belum_hadir: 4, attendance_rate: 0.33,
+      by_source: {
+        orderonline: { paid: 6, paid_tickets: 9, gross_amount: 750436, sudah_hadir: 2 },
+        ots: { paid: 0, paid_tickets: 0, gross_amount: 0, sudah_hadir: 0 },
+      },
     })),
     fetchConfigLists: vi.fn(async () => ({ products: [], advertisers: [], eventTypes: [], eventTypeNames: [], sessions: [], paymentMethods: [] })),
     fetchDashboardSessionSummary: vi.fn(async () => ({ summary: { tickets: 0, sessions: 0 }, rows: [] })),
