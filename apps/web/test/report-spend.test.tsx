@@ -161,6 +161,6 @@ describe('Report Spend Iklan: kartu Jumlah Tiket & kolom Total Tiket (A45)', () 
     // Kartu "Paid" sudah diganti; "Paid" hanya tersisa sebagai kolom tabel report.
     expect(screen.getAllByText('Paid').some((element) => element.tagName === 'TH')).toBe(true)
     expect(screen.getByRole('columnheader', { name: 'Total Tiket' })).toBeTruthy()
-    expect(screen.getByText('Jumlah tiket (quantity) per sesi dari laporan harian aktif.')).toBeTruthy()
+    expect(screen.getByText('Jumlah tiket (quantity) per sesi pada rentang tanggal.')).toBeTruthy()
   })
 })

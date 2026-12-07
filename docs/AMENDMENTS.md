@@ -2725,3 +2725,27 @@ Pengguna meminta pilihan **Produk** pada halaman **Template Follow Up** (`/templ
 3. **Frontend (`DashboardPage.tsx` & `queries.ts`):**
    - `DashboardPage` kini hanya memanggil `fetchDashboardSummary` **1 kali** dan langsung merender KPI utama sekaligus tabel **Ringkasan per Sumber** dari `data.by_source` (dengan fallback defensif bila `by_source` tidak ada).
    - `fetchConfigLists()` memanfaatkan `fetchProductOptions({ fresh })` sehingga daftar `products` yang sudah di-cache layar Pilih Produk tidak di-query ulang saat pertama masuk Dashboard.
+
+---
+
+## A109 — Report Spend KPI Akurat per Entry Harian + Retensi Permanen Tiket, Perbandingan & Performa Analitik (7 Desember 2026)
+
+**Melengkapi & memperbaiki:** `A88` (`ad_spend_resumes` + `purge_ad_spend_drafts`) dan `A92` (`ad_spend_report`).
+
+**Masalah di lapangan:**
+1. Saat sebuah Card Report ditandai **Selesai**, `ad_spend_report` mengeluarkan card itu dari `entry_base` (rincian harian) lalu menjumlahkan baris `ad_spend_resumes` (akumulasi total seluruh periode card) ke Card KPI hanya karena periode resume **beririsan (*overlap*)** dengan filter tanggal halaman — sehingga filter rentang pendek (mis. 3 hari dengan spend Rp 548 ribu) langsung melonjak menjadi total seluruh batch (mis. Rp 22 juta), padahal rincian hariannya masih tersimpan selama 3 bulan masa draft.
+2. Saat card ditandai **Selesai**, data **Tiket Paid per Sesi** dan **Perbandingan Pengiklan** untuk card itu ikut hilang karena keduanya hanya membaca card berstatus `berjalan`.
+3. Pasca retensi draft 3 bulan (`purge_ad_spend_drafts()` menghapus `ad_spend_cards` beserta `ad_spend_reports` secara cascade), `advertiser_performance`, `performance_month_resume`, dan `ad_calendar_publish_date` belum memiliki fallback ke `ad_spend_resumes`, sehingga data spend historis pengiklan berisiko hilang setelah 3 bulan.
+
+**Keputusan (dikonfirmasi pengguna 7 Desember 2026):**
+- **Tidak ada data pengiklan yang dihapus — hanya diringkas setelah 3 bulan.**
+- **Laporan Berjalan** = hanya card aktif (`status = 'berjalan'`). **Laporan Selesai (masa draft ≤ 3 bulan)** = status tutup buku yang tetap menyimpan data harian asli (bisa diaktifkan lagi).
+- **Card KPI, Tiket Paid per Sesi, dan Perbandingan Pengiklan** membaca rincian harian (`ad_spend_report_entries`) dari card `berjalan` **maupun** `selesai` (masa draft) sesuai filter tanggal, dengan deduplikasi `distinct on (order_id)` tunggal — sehingga menandai card Selesai **tidak mengubah** angka pada rentang tanggal mana pun.
+- **Penyimpanan permanen pasca 3 bulan (Final):** `ad_spend_resumes` menyimpan `session_breakdown jsonb` (total tiket per sesi/kota/jenis acara per batch) bersama total spend/PPN/leads/paid/tiket/omzet. Pada halaman Report Spend, resume Final (`card_id IS NULL` / tanpa entry harian) mengikuti **Opsi A**: hanya ikut ke KPI, Tiket Paid per Sesi, dan Perbandingan Pengiklan jika tidak ada filter tanggal **atau** seluruh periode resume tercakup di dalam rentang filter (`r.date_from >= p_date_from AND r.date_to <= p_date_to`).
+- **Performa Analitik & Kalender Iklan** membaca `ad_spend_reports` dan otomatis fallback ke `ad_spend_resumes` untuk card yang sudah diringkas pasca 3 bulan — tanpa tabel duplikat baru.
+
+**Implementasi (`20261207100000_ad_spend_kpi_and_permanent_history.sql`, `schema_version = 98`):**
+- DB: tambah kolom `ad_spend_resumes.session_breakdown` (+ backfill seluruh resume lama), perbarui `refresh_ad_spend_resume`, `ad_spend_report`, `advertiser_performance`, `performance_month_resume`, dan `ad_calendar_publish_date`.
+- Web: perbarui teks keterangan subjudul `Tiket Paid per Sesi` di `apps/web/src/pages/report-spend/ReportSpendPage.tsx`.
+- Tes: `supabase/tests/48_ad_spend_cards.sql` ditambah regresi filter parsial pasca Selesai, retensi permanen Tiket/Perbandingan/Opsi A pasca purge 3 bulan, serta fallback `advertiser_performance`, `performance_month_resume`, dan `ad_calendar_publish_date`.
+

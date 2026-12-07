@@ -758,7 +758,7 @@ export function ReportSpendPage() {
           <Card padding="none">
             <div className="px-3.5 pb-2 pt-3">
               <h2 className="text-[14px] font-semibold text-ink">Tiket Paid per Sesi</h2>
-              <p className="mt-0.5 text-[12px] text-ink-soft">Jumlah tiket (quantity) per sesi dari laporan harian aktif.</p>
+              <p className="mt-0.5 text-[12px] text-ink-soft">Jumlah tiket (quantity) per sesi pada rentang tanggal.</p>
             </div>
             {matrix.rows.length === 0 ? (
               <p className="border-t border-line px-3 py-6 text-center text-ink-soft">Belum ada tiket Paid pada laporan berjalan.</p>
