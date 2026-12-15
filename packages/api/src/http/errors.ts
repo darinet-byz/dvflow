@@ -44,6 +44,9 @@ export type ApiErrorCode =
   | 'AD_SPEND_NO_REPORTS'
   | 'AD_CALENDAR_EXISTS'
   | 'WA_LOG_NOT_FOUND'
+  | 'WA_DEVICE_NOT_CONFIGURED_FOR_PRODUCT'
+  | 'WA_DEVICE_PRODUCT_MISMATCH'
+  | 'INVALID_SIGNATURE'
   | 'SCHEMA_OUT_OF_DATE'
   | 'INTERNAL_ERROR'
 
@@ -54,6 +57,7 @@ export const ERROR_CATALOG: Record<ApiErrorCode, { status: number; message: stri
   FORBIDDEN: { status: 403, message: 'Anda tidak memiliki akses untuk tindakan ini.' },
   ORIGIN_NOT_ALLOWED: { status: 403, message: 'Permintaan ditolak karena origin tidak diizinkan.' },
   INVALID_PAYLOAD: { status: 400, message: 'Data yang dikirim tidak valid.' },
+  INVALID_SIGNATURE: { status: 401, message: 'Tanda tangan webhook tidak valid.' },
   INVALID_ARGUMENT: { status: 400, message: 'Argumen tidak valid.' },
   WEAK_PASSWORD: { status: 400, message: 'Password minimal 8 karakter.' },
   PASSWORD_MISMATCH: { status: 400, message: 'Password baru dan konfirmasi tidak sama.' },
@@ -108,8 +112,16 @@ export const ERROR_CATALOG: Record<ApiErrorCode, { status: number; message: stri
   AD_SPEND_NO_REPORTS: { status: 409, message: 'Card belum punya laporan. Tambah laporan dulu sebelum Selesai.' },
   // A80: satu deadline per pengiklan + produk + batch.
   AD_CALENDAR_EXISTS: { status: 409, message: 'Deadline untuk pengiklan, produk, dan batch ini sudah ada.' },
-  // Fitur 3.0: WA Admin Bot.
+  // Fitur 3.0: WA Admin Bot & Multi-Device Fonnte (fail-closed per produk).
   WA_LOG_NOT_FOUND: { status: 404, message: 'Riwayat pengiriman WhatsApp tidak ditemukan.' },
+  WA_DEVICE_NOT_CONFIGURED_FOR_PRODUCT: {
+    status: 409,
+    message: 'Produk ini belum memiliki nomor WhatsApp CS aktif. Atur di menu Integrasi & API terlebih dahulu.',
+  },
+  WA_DEVICE_PRODUCT_MISMATCH: {
+    status: 403,
+    message: 'Nomor WhatsApp CS yang dipilih tidak terdaftar untuk produk ini.',
+  },
   // Kode lebih baru dari database (migrasi belum diterapkan): beri tahu dengan jujur, bukan 500 bisu.
   SCHEMA_OUT_OF_DATE: { status: 503, message: 'Database belum diperbarui ke versi aplikasi ini. Hubungi developer.' },
   INTERNAL_ERROR: { status: 500, message: 'Terjadi kesalahan pada server.' },

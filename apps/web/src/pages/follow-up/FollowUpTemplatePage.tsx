@@ -22,6 +22,17 @@ import { ErrorState } from '../../ui/Feedback'
 import { Select, Textarea } from '../../ui/Field'
 import { useToast } from '../../ui/Toast'
 import { cn } from '../../ui/cn'
+import { CustomerWaAutomationTab } from './CustomerWaAutomationTab'
+import { CustomerWaLogsTab } from './CustomerWaLogsTab'
+
+type FollowUpHubTab = 'manual' | 'automation' | 'logs'
+
+function readInitialTab(): FollowUpHubTab {
+  if (typeof window === 'undefined') return 'manual'
+  const raw = new URLSearchParams(window.location.search).get('tab')
+  if (raw === 'automation' || raw === 'logs') return raw
+  return 'manual'
+}
 
 /**
  * Template Follow Up Manual (A76).
@@ -40,6 +51,7 @@ export function FollowUpTemplatePage() {
   const scopedProductCode = productScope !== null && productScope.chosen ? productScope.code : ''
   const isProductLocked = productScope !== null && productScope.chosen && scopedProductCode !== ''
 
+  const [activeTab, setActiveTab] = useState<FollowUpHubTab>(readInitialTab)
   const [products, setProducts] = useState<ProductRow[] | null>(null)
   const [productCode, setProductCode] = useState(() => scopedProductCode)
   const [matrix, setMatrix] = useState<FollowUpTemplateMatrix | null>(null)
@@ -153,11 +165,48 @@ export function FollowUpTemplatePage() {
     }
   }
 
+  function selectTab(next: FollowUpHubTab) {
+    setActiveTab(next)
+    if (typeof window !== 'undefined' && window.history?.replaceState) {
+      const url = new URL(window.location.href)
+      url.searchParams.set('tab', next)
+      window.history.replaceState(null, '', url.toString())
+    }
+  }
+
   return (
     <>
       <PageHeader
-        title="Template Follow Up"
+        title="Follow Up WA"
+        description="Kelola template follow up manual (wa.me), otomasi WhatsApp Customer via Fonnte, dan antrean pengiriman."
       />
+
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Pusat Follow Up WA">
+        <Button
+          role="tab"
+          aria-selected={activeTab === 'manual'}
+          variant={activeTab === 'manual' ? 'primary' : 'secondary'}
+          onClick={() => selectTab('manual')}
+        >
+          Follow Up Manual
+        </Button>
+        <Button
+          role="tab"
+          aria-selected={activeTab === 'automation'}
+          variant={activeTab === 'automation' ? 'primary' : 'secondary'}
+          onClick={() => selectTab('automation')}
+        >
+          Otomasi WA (Fonnte)
+        </Button>
+        <Button
+          role="tab"
+          aria-selected={activeTab === 'logs'}
+          variant={activeTab === 'logs' ? 'primary' : 'secondary'}
+          onClick={() => selectTab('logs')}
+        >
+          Antrean &amp; Log
+        </Button>
+      </div>
 
       <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2">
         <Select
@@ -172,71 +221,86 @@ export function FollowUpTemplatePage() {
             if (!isProductLocked) setProductCode(value)
           }}
         />
-        <Select
-          id="follow-up-jenis"
-          label="Jenis Acara"
-          value={eventTypeCode}
-          placeholder="Pilih jenis acara"
-          options={(matrix?.event_types ?? []).map((row) => ({
-            value: row.code,
-            label: `${row.name}${row.active ? '' : ' (nonaktif)'}`,
-          }))}
-          onChange={setEventTypeCode}
-        />
+        {activeTab === 'logs' ? null : (
+          <Select
+            id="follow-up-jenis"
+            label="Jenis Acara"
+            value={eventTypeCode}
+            placeholder="Pilih jenis acara"
+            options={(matrix?.event_types ?? []).map((row) => ({
+              value: row.code,
+              label: `${row.name}${row.active ? '' : ' (nonaktif)'}`,
+            }))}
+            onChange={setEventTypeCode}
+          />
+        )}
       </div>
 
-      {error === null ? null : <ErrorState message={error} />}
-      {loading ? <p className="text-[13px] text-ink-soft">Memuat template…</p> : null}
+      {activeTab === 'automation' ? (
+        <CustomerWaAutomationTab
+          productCode={productCode}
+          productName={matrix?.product.name ?? productCode}
+          eventTypeCode={eventTypeCode}
+          eventTypeName={selectedEventType?.name ?? eventTypeCode}
+        />
+      ) : activeTab === 'logs' ? (
+        <CustomerWaLogsTab productCode={productCode} />
+      ) : (
+        <>
+          {error === null ? null : <ErrorState message={error} />}
+          {loading ? <p className="text-[13px] text-ink-soft">Memuat template…</p> : null}
 
-      {matrix === null || loading ? null : (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
-          <Card>
-            <CardHeader title={`F1–F4 · ${selectedEventType?.name ?? '-'}`} />
-            <div className="flex flex-col gap-3">
-              {FOLLOW_UP_SLOTS.map((slot) => (
-                <div key={slot} onFocus={() => setPreviewSlot(slot)}>
-                  <Textarea
-                    id={`follow-up-f${slot}`}
-                    label={`F${slot}`}
-                    value={slots[String(slot)] ?? ''}
-                    rows={4}
-                    maxLength={FOLLOW_UP_TEMPLATE_MAX_LENGTH}
-                    placeholder={`Isi pesan F${slot}…`}
-                    onChange={(value) => setSlots((current) => ({ ...current, [String(slot)]: value }))}
-                  />
+          {matrix === null || loading ? null : (
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+              <Card>
+                <CardHeader title={`F1–F4 · ${selectedEventType?.name ?? '-'}`} />
+                <div className="flex flex-col gap-3">
+                  {FOLLOW_UP_SLOTS.map((slot) => (
+                    <div key={slot} onFocus={() => setPreviewSlot(slot)}>
+                      <Textarea
+                        id={`follow-up-f${slot}`}
+                        label={`F${slot}`}
+                        value={slots[String(slot)] ?? ''}
+                        rows={4}
+                        maxLength={FOLLOW_UP_TEMPLATE_MAX_LENGTH}
+                        placeholder={`Isi pesan F${slot}…`}
+                        onChange={(value) => setSlots((current) => ({ ...current, [String(slot)]: value }))}
+                      />
+                    </div>
+                  ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="primary" loading={saving} onClick={() => void save()}>
+                      Simpan Template
+                    </Button>
+                    {lastUpdated === null ? null : (
+                      <span className="text-[11px] text-ink-soft">Terakhir diubah {formatDateTime(lastUpdated)}</span>
+                    )}
+                  </div>
                 </div>
-              ))}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button variant="primary" loading={saving} onClick={() => void save()}>
-                  Simpan Template
-                </Button>
-                {lastUpdated === null ? null : (
-                  <span className="text-[11px] text-ink-soft">Terakhir diubah {formatDateTime(lastUpdated)}</span>
-                )}
-              </div>
-            </div>
-          </Card>
+              </Card>
 
-          <Card>
-            <CardHeader title={`Preview F${previewSlot}`} />
-            <pre className="whitespace-pre-wrap break-words rounded-md border border-line bg-page p-3 font-sans text-[13px] text-ink">
-              {renderFollowUpTemplate(slots[String(previewSlot)] ?? '', sampleValues) || `F${previewSlot} masih kosong.`}
-            </pre>
-            <div className="mt-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Placeholder</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {FOLLOW_UP_TEMPLATE_PLACEHOLDERS.map((name) => (
-                  <span key={name} className={cn('rounded-sm border border-line bg-soft px-1.5 py-0.5 font-mono text-[11px] text-ink-soft')}>
-                    {`{${name}}`}
-                  </span>
-                ))}
-              </div>
-              <p className="mt-2 text-[11px] text-ink-soft">
-                Slot kosong tidak muncul di modal Follow Up. Order OTS tidak punya nilai <code>{'{link}'}</code>.
-              </p>
+              <Card>
+                <CardHeader title={`Preview F${previewSlot}`} />
+                <pre className="whitespace-pre-wrap break-words rounded-md border border-line bg-page p-3 font-sans text-[13px] text-ink">
+                  {renderFollowUpTemplate(slots[String(previewSlot)] ?? '', sampleValues) || `F${previewSlot} masih kosong.`}
+                </pre>
+                <div className="mt-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Placeholder</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {FOLLOW_UP_TEMPLATE_PLACEHOLDERS.map((name) => (
+                      <span key={name} className={cn('rounded-sm border border-line bg-soft px-1.5 py-0.5 font-mono text-[11px] text-ink-soft')}>
+                        {`{${name}}`}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[11px] text-ink-soft">
+                    Slot kosong tidak muncul di modal Follow Up. Order OTS tidak punya nilai <code>{'{link}'}</code>.
+                  </p>
+                </div>
+              </Card>
             </div>
-          </Card>
-        </div>
+          )}
+        </>
       )}
     </>
   )

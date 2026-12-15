@@ -10,7 +10,7 @@ import { normalizeBatch } from '@dvflow/shared'
 export const EVENT_CATEGORIES = ['Seminar', 'Webinar', 'Workshop'] as const
 export type EventCategory = (typeof EVENT_CATEGORIES)[number]
 
-export const MAX_ADD_ITEMS = 10
+export const MAX_ADD_ITEMS = 20
 export const MAX_DELETE_CANDIDATES = 10
 export const MAX_INPUT_CHARS = 8000
 export const MAX_LOCATION_CHARS = 200
@@ -23,6 +23,12 @@ export type NormalizedAddItem = {
   start_time: string
   city: string | null
   location: string
+  /** A112: kode sesi (mis. S1, S2) bila disebut di chat; opsional. */
+  session_code?: string | null
+  /** A112: kode jenis acara (SO/WO/WS); otomatis diturunkan dari category bila kosong. */
+  event_type_code?: string | null
+  /** A112: harga tiket dalam Rupiah bila disebut di chat; opsional. */
+  price?: number | null
   valid: boolean
   issues: string[]
 }
@@ -93,14 +99,17 @@ export function buildAddPrompt(
     `Hari ini: ${today} (WIB).`,
     'Tugas: baca teks pengguna, lalu balas HANYA satu objek JSON tanpa penjelasan.',
     'Skema:',
-    '{"batch":null,"advertiser_codes":[],"items":[{"category":null,"event_date":"YYYY-MM-DD","start_time":"HH:MM","city":null,"location":"..."}],"issues":[]}',
+    '{"batch":null,"advertiser_codes":[],"items":[{"category":null,"event_date":"YYYY-MM-DD","start_time":"HH:MM","city":null,"location":"...","session_code":null,"event_type_code":null,"price":null}],"issues":[]}',
     'Aturan:',
-    '- Satu baris jadwal = satu item. Maksimal 10 item.',
+    `- Satu baris jadwal = satu item. Maksimal ${MAX_ADD_ITEMS} item.`,
     '- Abaikan teks hiasan seperti "jadwal terbaru".',
     `- Tahun tidak disebut: pakai ${year}. Jika tanggalnya sudah lewat, tetap tulis tanggal itu dan tambahkan issue "TANGGAL_LALU".`,
     '- Jam memakai format 24 jam. "09.00 WIB" -> "09:00". "2 siang" -> "14:00".',
     '- Pisahkan kota dan lokasi bila jelas. "Hotel Aston Pekalongan" adalah location; "PEKALONGAN" adalah city.',
     '- category hanya diisi bila teks menyebut Seminar, Webinar, atau Workshop. Selain itu null; server yang menyimpulkan.',
+    '- session_code diisi kode sesi bila disebut (mis. "Sesi 1" -> "S1", "S2" -> "S2"). Jika tidak disebut, null.',
+    '- event_type_code diisi SO/WO/WS hanya bila disebut eksplisit; selain itu null.',
+    '- price diisi angka rupiah tanpa titik/Rp bila harga tiket disebut (mis. "150rb" -> 150000); selain itu null.',
     '- batch diisi hanya bila teks menyebut batch (mis. "Batch 61" -> "61"). Jika tidak disebut, null.',
     '- advertiser_codes diisi kode pengiklan yang disebut, hanya dari daftar pengiklan produk. Jika tidak disebut, [].',
     '- Batch dan pengiklan boleh tidak disebut. Jangan bertanya dan jangan menolak hanya karena itu; cukup null/kosong.',
@@ -221,7 +230,14 @@ function normalizeAddItem(raw: Record<string, unknown> | null, today: string): N
     issues.push('Jenis acara tidak dikenal.')
   }
 
-  return {
+  const sessionCode = normalizeOptionalShortCode(raw?.['session_code'])
+  const explicitEventType = normalizeOptionalShortCode(raw?.['event_type_code'])
+  const derivedEventType = category
+    ? (category.category === 'Seminar' ? 'SO' : category.category === 'Webinar' ? 'WO' : 'WS')
+    : null
+  const price = normalizeOptionalPrice(raw?.['price'])
+
+  const item: NormalizedAddItem = {
     category: category?.category ?? 'Seminar',
     category_source: category?.source ?? 'location',
     event_date: eventDate ?? '',
@@ -231,6 +247,25 @@ function normalizeAddItem(raw: Record<string, unknown> | null, today: string): N
     valid: issues.length === 0,
     issues,
   }
+  if (sessionCode !== null) item.session_code = sessionCode
+  if (explicitEventType !== null) item.event_type_code = explicitEventType
+  else if (derivedEventType !== null) item.event_type_code = derivedEventType
+  if (price !== null) item.price = price
+  return item
+}
+
+function normalizeOptionalShortCode(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const cleaned = value.trim().toUpperCase().replace(/^SESI\s*/i, 'S')
+  if (!/^[A-Z0-9]{1,10}$/.test(cleaned)) return null
+  return cleaned
+}
+
+function normalizeOptionalPrice(value: unknown): number | null {
+  if (value === undefined || value === null || value === '') return null
+  const num = typeof value === 'number' ? value : Number(String(value).replace(/[^0-9.]/g, ''))
+  if (!Number.isFinite(num) || num < 0 || num > 1_000_000_000) return null
+  return Math.round(num)
 }
 
 export function normalizeDelete(raw: unknown, today: string): ParsedDelete {

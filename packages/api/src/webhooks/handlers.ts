@@ -19,6 +19,7 @@ import { fail, ok } from '../http/response'
 import type { RouteContext } from '../router'
 import { adaptOrderOnlineWebhook } from './adapter'
 import { validateConnectionWebhook } from '../integrations/handlers'
+import { enqueueCustomerWaBestEffort } from '../customer-wa/dispatcher'
 
 /**
  * POST /api/webhooks/orderonline/:webhookSecret (03 §3, 01 §20, 01 §21).
@@ -137,6 +138,19 @@ export async function orderOnlineWebhook(context: RouteContext): Promise<Respons
       payment_channels: adapted.paymentChannels,
     },
   })
+
+  const waEvent = appStatus === 'Paid'
+    ? 'payment_confirmed'
+    : appStatus === 'Cancelled'
+      ? 'order_cancelled'
+      : appStatus === 'Pending'
+        ? 'order_created'
+        : null
+  if (waEvent && result.order_id) {
+    await enqueueCustomerWaBestEffort(context.db, result.order_id, waEvent, context.now, {
+      eventTypeCode: parse.product_parse_status === 'valid' ? parse.event_type_code : null,
+    })
+  }
 
   return ok({ order_id: result.order_id, action: result.action })
 }

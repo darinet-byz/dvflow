@@ -2749,3 +2749,91 @@ Pengguna meminta pilihan **Produk** pada halaman **Template Follow Up** (`/templ
 - Web: perbarui teks keterangan subjudul `Tiket Paid per Sesi` di `apps/web/src/pages/report-spend/ReportSpendPage.tsx`.
 - Tes: `supabase/tests/48_ad_spend_cards.sql` ditambah regresi filter parsial pasca Selesai, retensi permanen Tiket/Perbandingan/Opsi A pasca purge 3 bulan, serta fallback `advertiser_performance`, `performance_month_resume`, dan `ad_calendar_publish_date`.
 
+
+---
+
+## A110 — Pusat Integrasi & API (`/integrasi`): Koneksi Scalev + Registry Device Fonnte Fail-Closed (15 Desember 2026)
+
+**Fase 1 Integrasi Native (`schema_version = 99`, `20261215140000_integrations_hub_scalev_fonnte.sql`).**
+
+**Keputusan & Arsitektur (dikonfirmasi pengguna 15 Desember 2026):**
+- Halaman `/integrasi` berevolusi menjadi **Pusat `Integrasi & API`** 3 tab (**OrderOnline**, **Scalev**, **WhatsApp (Fonnte)**) dengan RBAC per tab (`config.integrasi` untuk OrderOnline & Scalev; `config.integrasi` ATAU `config.wa_bot` untuk tab Fonnte), dan seluruh URL Webhook, Signing Secret, serta Checklist Setup disajikan melalui Slide-Over Drawer seragam (`IntegrationSetupDrawer`) agar layar utama tetap bersih.
+- **Scalev (`scalev_connections` + `scalev_co_templates`):** mendukung multi-toko dengan enkripsi AES-GCM (`api_key_encrypted` `sk_...`, `storefront_key_encrypted` `sfpk_...`, `webhook_secret_encrypted`), kode toko 1–4 karakter unik lintas OrderOnline & melarang `'OTS'` (trigger `guard_connection_slug_unique`), konfigurasi `platform_fee_percent` terpisah per toko, `allowed_origins`, serta template CO Page per `(product_id, event_type_code)`.
+- **Fonnte sebagai WA Gateway (`fonnte_devices` + `product_fonnte_devices`):** scan QR tetap 100% langsung di dashboard Fonnte (tidak ada endpoint `/qr` di DVFlow); DVFlow menyimpan Device Token terenkripsi, memisahkan peran `admin_bot` (maks 1 aktif, sinkron zero-downtime ke `wa_bot_settings`) vs `cs`, menyediakan tombol **Cek Status** read-only (`POST /device`), dan mengunci isolasi **1 produk = 1 nomor CS** tanpa rotator (*fail-closed* lintas produk, trigger `guard_product_fonnte_device_cs` + resolver `resolveCsWaDeviceForProduct` dengan error `WA_DEVICE_NOT_CONFIGURED_FOR_PRODUCT` / `WA_DEVICE_PRODUCT_MISMATCH`).
+- **Sidebar (`navigation.ts`):** label `/integrasi` diperbarui menjadi **`Integrasi & API`** tanpa menambah item baru di Fase 1.
+
+**Implementasi:**
+- DB: `supabase/migrations/20261215140000_integrations_hub_scalev_fonnte.sql` (`schema_version` 98 → 99) + pgTAP `supabase/tests/52_integrations_hub_scalev_fonnte.sql`.
+- API: `packages/api/src/scalev/{client,connections}.ts`, `packages/api/src/fonnte/devices.ts`, ekstensi opsional `packages/api/src/wa-bot/fonnte.ts`, route baru di `packages/api/src/routes.ts`, & kode error baru di `packages/api/src/http/errors.ts`.
+- Web: `apps/web/src/pages/config/{IntegrationsPage,OrderOnlineConnectionsTab,ScalevConnectionsTab,FonnteDevicesTab,IntegrationSetupDrawer}.tsx`, `apps/web/src/layout/navigation.ts`, `apps/web/src/lib/roles.ts`, `apps/web/src/lib/api.ts`.
+- Tes: `packages/api/test/scalev-connections.test.ts`, `packages/api/test/fonnte-devices.test.ts`, `apps/web/test/integrations.test.tsx`, `apps/web/test/navigation.test.ts`.
+
+---
+
+## A111 — Integrasi Scalev Fase 2: Two-Stage Webhook → Master Order Unified "Via Iklan" (15 Desember 2026)
+
+**Fase 2 Integrasi Native Scalev (`schema_version = 100`, `20261215150000_scalev_webhook_orders.sql`).**
+
+**Keputusan & Arsitektur:**
+- **Unified *"Via Iklan"* tanpa regresi laporan:** seluruh order yang masuk dari Scalev tetap memakai `orders.source = 'orderonline'` sehingga langsung menyatu di grup *"Via Iklan"* pada seluruh 15+ RPC laporan eksisting (Dashboard `A108`, Report Spend `A109`, Performa, Presensi, Tax Report). Identitas platform dipisahkan di kolom baru `orders.provider` (`'orderonline' | 'scalev' | 'ots'`, termasuk backfill & trigger `sync_orders_provider_on_insert` untuk OTS).
+- **Verifikasi keamanan & idempotensi:** endpoint `POST /api/webhooks/scalev/:connectionId` memverifikasi header `X-Scalev-Hmac-Sha256` atas **raw body bytes** secara *constant-time* melalui Web Crypto API (`401 INVALID_SIGNATURE` bila gagal; `404` bila koneksi tidak ditemukan/nonaktif), mengakui `business.test_event` (`200 OK`), dan menegakkan idempotensi ketat berbasis `event.unique_id` pada tabel `scalev_webhook_events`.
+- **Two-Stage & Out-of-Order (`upsert_scalev_order`):**
+  1. `order.created` → resolusi produk prioritas (1) `scalev_variant_mappings` by `variant_unique_id` (siap Fase 3) → (2) fallback `resolveProductAlias` + `parseProductRaw` pada `[variant_sku, variant_name, product_name]`; multi-orderline tidak ditebak (`invalid`). Menyimpan order dengan namespace `{SLUG}-{raw_order_id}` (`Pending`).
+  2. `payment.received` (tanpa `orderlines`) → cocokkan via `(scalev_connection_id, scalev_order_uuid)` (tangani *out-of-order* bila tiba duluan, dan `order.created` yang menyusul dilarang menurunkan `Paid` ke `Pending`), ubah ke `Paid`, hitung snapshot Tax (`payment_fee_rules`) + Scalev Platform Fee koneksi (`scalev_connections.platform_fee_percent`), serta menjaga `product_raw` dan data Reschedule/Refund `A58`.
+  3. `order.status_changed` → `canceled`/`cancelled` menjadi `Cancelled`; status tak dikenal ditolak `422 UNSUPPORTED_ORDER_STATUS` tanpa menebak dan dicatat di `webhook_logs` (`provider = 'scalev'`, tanpa PII/secret).
+- **21 kode kanonikal Scalev & UI Platform:** `@dvflow/shared` (`payment-channels.ts`) menambah `SCALEV_PAYMENT_CHANNELS` (21 kode `va_bca`..`cod`) ke `KNOWN_PAYMENT_IDENTIFIERS`; `loadStoreCodes` (`/akses-peserta`) menggabungkan toko aktif OrderOnline & Scalev; `orders_page`/`export_orders_page` menyertakan `provider` & `payment_link_url`; `OrderDetailDrawer` menampilkan badge **Platform** (`OrderOnline` / `Scalev` / `OTS`) & tautan bayar.
+
+**Implementasi:**
+- DB: `supabase/migrations/20261215150000_scalev_webhook_orders.sql` (`schema_version` 99 → 100) + pgTAP `supabase/tests/53_scalev_webhook_orders.sql`.
+- Shared & API: `packages/shared/src/domain/payment-channels.ts`, `packages/api/src/scalev/{webhook-adapter,webhook-handler}.ts`, `packages/api/src/routes.ts`, `packages/api/src/http/errors.ts`, `packages/api/src/webinar/handlers.ts`.
+- Web: `apps/web/src/lib/queries.ts`, `apps/web/src/pages/order/OrderDetailDrawer.tsx`.
+- Tes: `packages/api/test/scalev-webhook-adapter.test.ts`, `packages/api/test/scalev-webhook-handler.test.ts`, `packages/api/test/store-links.test.ts`, `apps/web/test/order-detail-platform.test.tsx`.
+
+
+---
+
+## A112 — Fase 3 Integrasi Scalev: Auto-Create Katalog dari Citta AI/Kalender, Dual-Topology, Sinkronisasi On-Demand, & 2 Output (`/produk-scalev`) (2026-12-15)
+
+- **Migrasi:** `supabase/migrations/20261215160000_scalev_auto_catalog_pipeline.sql` (`schema_version` 100 → **101**); pgTAP `supabase/tests/54_scalev_auto_catalog.sql`.
+- **Database & Fondasi Apps Jadwal:**
+  - Perluasan `public.event_calendar`: `batch`, `session_code`, `event_type_code`, `price`, `quota`, `publish_status` (`'open' | 'limited' | 'sold_out' | 'hidden'`), `limited_label` + indeks komposit untuk katalog & calon Apps Jadwal.
+  - Tabel baru `public.scalev_variant_mappings` (`unique (scalev_connection_id, variant_unique_id)`, indeks komposit 6 variabel kode produk, `source_origin`: `'dvflow_multi_variant' | 'dvflow_single_variant' | 'scalev_manual_sync'`, `co_page_url` wajib HTTPS, RLS terkunci `service_role`).
+  - Tabel antrean asinkron & idempoten `public.scalev_catalog_batches` & `public.scalev_catalog_jobs` + RPC `scalev_catalog_job_claim` (`SKIP LOCKED`) & `scalev_catalog_job_mark`.
+  - Update RPC `ai_confirm_draft` agar menyimpan `batch`, `session_code`, `event_type_code`, dan `price` ke `event_calendar`.
+- **Shared Domain (`packages/shared/src/domain/scalev-catalog.ts`):**
+  - `buildCanonicalVariantCode` (Format 1 paling pendek di level VARIAN + Hard Guard round-trip `parseProductRaw()`).
+  - `extractScalevVariantDimensions` (pencocokan 3 format DVFlow untuk tombol **Sinkronisasi Produk** on-demand).
+  - `buildScalevDirectCheckoutSnippet` (generator Output 2 Embed Code HTML+JS Checkout Mandiri).
+- **Backend API & Cron (`packages/api/src/scalev/`, `packages/api/src/ai/`, `apps/wa-cron/src/index.ts`):**
+  - `packages/api/src/scalev/client.ts`: `createScalevProduct`, `listScalevProducts`, `createScalevPage`, `listScalevPages`.
+  - `packages/api/src/scalev/catalog-generator.ts`: `GET /api/scalev/catalog` (filter 6 variabel + scope produk & isolasi mutlak Advertiser), `POST /api/scalev/catalog/generate` (topologi `multi_variant` & `single_variant`), `PATCH /api/scalev/catalog/:id`, `POST /api/scalev/catalog/jobs/:id/retry`, dan cron processor `POST /api/internal/scalev-catalog/run` (`X-WA-Cron-Secret`, backoff `429`, notifikasi WA grup selesai).
+  - `packages/api/src/scalev/catalog-sync.ts`: `POST /api/scalev/connections/:id/sync-products` (Sinkronisasi On-Demand tanpa polling tiap jam + tautan otomatis ke `event_calendar`).
+  - `packages/api/src/ai/parser.ts` (`MAX_ADD_ITEMS` 10 → 20, ekstraksi `session_code`/`event_type_code`/`price`) + `packages/api/src/ai/scalev-enqueue.ts` (preview & antrean asinkron saat `//ya` agar balasan `<1s`).
+  - `apps/wa-cron/src/index.ts`: menambah trigger `runScalevCatalogScheduled` (`/api/internal/scalev-catalog/run`).
+- **Frontend Web:**
+  - Menambah tepat **1 menu sidebar** **`Link & Produk Scalev`** (`/produk-scalev`) di grup **Iklan & Laporan** tepat di bawah `Product Name Generator` (patuh `ProductScope` & isolasi Advertiser).
+  - Halaman modular `apps/web/src/pages/scalev/{ScalevCatalogPage,ScalevGenerateModal,ScalevEmbedCodeModal,types}.tsx`: filter 6 variabel kode produk, tombol **Sinkronisasi Produk**, **Generate dari Kalender**, dan 2 aksi 1-klik Copy (**Output 1 Link CO Page** & **Output 2 Embed Code**).
+- **Tes:** `packages/shared/test/scalev-catalog.test.ts`, `packages/api/test/scalev-catalog.test.ts`, `apps/web/test/scalev-catalog.test.tsx`, `apps/wa-cron/test/index.test.ts`, `supabase/tests/54_scalev_auto_catalog.sql`.
+
+---
+
+## A113 — Fase 4 Integrasi Fonnte: Otomasi WhatsApp Customer, Webhook Status/Koneksi, & Pusat Follow Up WA (2026-12-15)
+
+- **Konteks:** Melengkapi integrasi Fonnte (Fase 1 `A110`) sebagai pure WA Gateway tanpa rotator dan tanpa scan QR di dalam DVFlow (scan QR tetap 100% di dashboard Fonnte). DVFlow bertindak sebagai pengatur jadwal, template, dan pemicu pengiriman WhatsApp customer per produk (`1 Produk = 1 Nomor CS`, fail-closed).
+- **Database (`supabase/migrations/20261215170000_customer_wa_automation.sql`, `schema_version()` 101 → 102):**
+  - Tabel `public.customer_wa_rules`: aturan trigger per Produk × Jenis Acara (`order_created_pending`, `unpaid_daily_followup`, `payment_confirmed`, `event_reminder`, `post_event_followup`, `order_rescheduled`), jadwal offset menit/hari + jam WIB, toggle `respect_quiet_hours`, filter `allowed_providers` (`scalev`/`orderonline`/`ots`), `attendance_filter` (`all`/`attended`/`absent`), template pesan, dan lampiran `media_url` wajib HTTPS. RLS aktif, akses hanya `service_role`.
+  - Tabel `public.customer_wa_jobs`: outbox antrean + log status (`queued`/`sending`/`sent`/`delivered`/`read`/`failed`/`cancelled`), anti-spam unique partial index `(order_id, rule_id, sequence_key) where rule_id is not null`, pelacakan `fonnte_message_id` dan timestamps `sent_at`/`delivered_at`/`read_at`.
+  - RPC `customer_wa_enqueue_for_order`: enqueue event-driven + pembatalan otomatis antrean unpaid saat order berubah `Paid`, pembatalan semua antrean queued saat `Cancelled`/`Refund`, serta pembatalan reminder jadwal lama saat `Reschedule` (`A58`).
+  - RPC `customer_wa_plan_event_jobs`: menjadwalkan pengingat H-x & follow up pasca acara H+x bagi order `Paid` berdasarkan jadwal efektif (`effective_batch`/`effective_session`/`effective_city`) + filter presensi (`attendance_events`).
+  - RPC `customer_wa_claim` (`SKIP LOCKED`): memulihkan job `sending` macet >5 menit, menegakkan jam tenang `08:00–20:00 WIB` bila `respect_quiet_hours = true`, dan re-check status order live sebelum mengirim.
+  - RPC `customer_wa_mark` (retry backoff / terminal status) & `purge_expired_customer_wa_jobs` (retensi 90 hari).
+- **Shared, Backend API, Webhook & Cron:**
+  - `packages/shared/src/domain/customer-wa.ts`: definisi trigger, validasi & render 12 placeholder (`{nama}`, `{order_id}`, `{produk}`, `{jenis}`, `{batch}`, `{sesi}`, `{kota}`, `{tanggal_acara}`, `{jam_acara}`, `{lokasi}`, `{link_bayar}`, `{link_tiket}`), deteksi quiet hours WIB, dan format tanggal/jam acara.
+  - `packages/api/src/customer-wa/{handlers,dispatcher}.ts`: CRUD aturan, tes kirim fail-closed via `resolveCsWaDeviceForProduct`, antrean/log paginated (50/100) + cancel/retry, kirim manual gateway per order, riwayat WA per order, serta cron dispatcher `POST /api/internal/customer-wa/run` (`X-WA-Cron-Secret`, `typing=true`, `duration=2`, `delay='5-15'`, `connectOnly=false`, 12 pesan/menit).
+  - `packages/api/src/fonnte/status-webhook.ts`: `POST /api/webhooks/fonnte/status/:deviceId/:secret` (update status `sent`→`delivered`→`read` secara monotonik) & `POST /api/webhooks/fonnte/connect/:deviceId/:secret` (update `fonnte_devices.last_status` + kirim alert ke grup WA admin saat `disconnect` agar scan QR ulang di dashboard Fonnte).
+  - Hook best-effort `enqueueCustomerWaBestEffort` di `scalev/webhook-handler.ts`, `webhooks/handlers.ts` (OrderOnline), dan `orders/handlers.ts` (`rescheduleOrder` & `refundOrder`).
+  - `apps/wa-cron/src/index.ts` menambah `runCustomerWaScheduled` (`/api/internal/customer-wa/run`).
+- **UI/UX:**
+  - Menu sidebar `/template-follow-up` berganti label menjadi **`Follow Up WA`** (nol menu baru di sidebar) dan berkembang menjadi hub 3 tab: **Follow Up Manual** (`A76` utuh) | **Otomasi WA (Fonnte)** (indikator nomor CS pengirim + CRUD aturan + Tes Kirim) | **Antrean & Log** (filter status/order, Batalkan, Kirim Ulang).
+  - `OrderDetailDrawer.tsx` menambah seksi ringkas **Riwayat WA Otomatis** per order.
+- **Tes:** `packages/shared/test/customer-wa.test.ts`, `packages/api/test/customer-wa-automation.test.ts`, `packages/api/test/fonnte-status-webhook.test.ts`, `apps/web/test/customer-wa-automation.test.tsx`, `apps/wa-cron/test/index.test.ts`, `supabase/tests/55_customer_wa_automation.sql`.

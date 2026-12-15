@@ -3,9 +3,9 @@
 > **Auto-generated** oleh `npm run docs:index` (`scripts/generate-indexes.mjs`). Jangan edit manual.
 > **Cara pakai:** Saat butuh cek definisi tabel/RPC, lihat file migrasi **TERAKHIR** + nomor baris exact di tabel ini — **DILARANG** memindai seluruh 96+ file migrasi.
 
-- **Total file migrasi:** 98 (`0001_extensions.sql` .. `20261207100000_ad_spend_kpi_and_permanent_history.sql`)
-- **`public.schema_version()` tertinggi:** **98** (`20261207100000_ad_spend_kpi_and_permanent_history.sql`)
-- **Tabel aktif:** 44 | **Fungsi/RPC aktif:** 119
+- **Total file migrasi:** 102 (`0001_extensions.sql` .. `20261215170000_customer_wa_automation.sql`)
+- **`public.schema_version()` tertinggi:** **102** (`20261215170000_customer_wa_automation.sql`)
+- **Tabel aktif:** 54 | **Fungsi/RPC aktif:** 130
 
 ---
 
@@ -30,22 +30,32 @@
 | `attendance_events` | `0010_attendance_events.sql`#L14 | `0065_presensi_tiket_dan_checkin_bertahap.sql`#L18 (3x) |
 | `chat_messages` | `20261116120000_chat_dan_kalender_event.sql`#L86 | `20261116120000_chat_dan_kalender_event.sql`#L100 (1x) |
 | `chat_threads` | `20261116120000_chat_dan_kalender_event.sql`#L73 | `20261116120000_chat_dan_kalender_event.sql`#L99 (1x) |
-| `event_calendar` | `20261116120000_chat_dan_kalender_event.sql`#L425 | `20261119140000_citta_ai_grup.sql`#L93 (2x) |
+| `customer_wa_jobs` | `20261215170000_customer_wa_automation.sql`#L88 | `20261215170000_customer_wa_automation.sql`#L160 (1x) |
+| `customer_wa_rules` | `20261215170000_customer_wa_automation.sql`#L19 | `20261215170000_customer_wa_automation.sql`#L81 (1x) |
+| `event_calendar` | `20261116120000_chat_dan_kalender_event.sql`#L425 | `20261215160000_scalev_auto_catalog_pipeline.sql`#L22 (3x) |
 | `event_types` | `0006_event_types.sql`#L9 | `20261113120000_session_active_dev_toggle.sql`#L99 (4x) |
 | `follow_up_templates` | `20261114095000_follow_up_templates.sql`#L24 | `20261114095000_follow_up_templates.sql`#L58 (1x) |
+| `fonnte_devices` | `20261215140000_integrations_hub_scalev_fonnte.sql`#L129 | `20261215140000_integrations_hub_scalev_fonnte.sql`#L159 (1x) |
 | `order_follow_up_marks` | `20261114095000_follow_up_templates.sql`#L46 | `20261114095000_follow_up_templates.sql`#L59 (1x) |
 | `order_refunds` | `0063_reschedule_and_refund.sql`#L86 | `0063_reschedule_and_refund.sql`#L110 (1x) |
 | `order_reschedules` | `0063_reschedule_and_refund.sql`#L49 | `0063_reschedule_and_refund.sql`#L67 (1x) |
 | `orderonline_connections` | `0022_orderonline_connections.sql`#L1 | `0041_ots_registrations.sql`#L18 (3x) |
 | `orderonline_order_sources` | `0022_orderonline_connections.sql`#L16 | `0025_product_aliases_and_multi_connection.sql`#L39 (3x) |
-| `orders` | `0009_orders.sql`#L14 | `0063_reschedule_and_refund.sql`#L20 (9x) |
+| `orders` | `0009_orders.sql`#L14 | `20261215150000_scalev_webhook_orders.sql`#L26 (10x) |
 | `payment_fee_rules` | `0008_payment_fee_rules.sql`#L8 | `0032_payment_methods_catalog.sql`#L9 (3x) |
 | `performance_frozen_months` | `20261120100000_performance_kpi_dan_snapshot.sql`#L76 | `20261120100000_performance_kpi_dan_snapshot.sql`#L82 (1x) |
 | `performance_kpi_targets` | `20261120100000_performance_kpi_dan_snapshot.sql`#L20 | `20261120100000_performance_kpi_dan_snapshot.sql`#L33 (1x) |
 | `performance_monthly` | `20261120100000_performance_kpi_dan_snapshot.sql`#L46 | `20261120100000_performance_kpi_dan_snapshot.sql`#L72 (1x) |
 | `product_advertisers` | `0059_status_pages.sql`#L55 | `0059_status_pages.sql`#L63 (1x) |
 | `product_aliases` | `0025_product_aliases_and_multi_connection.sql`#L94 | `0025_product_aliases_and_multi_connection.sql`#L107 (1x) |
+| `product_fonnte_devices` | `20261215140000_integrations_hub_scalev_fonnte.sql`#L166 | `20261215140000_integrations_hub_scalev_fonnte.sql`#L180 (1x) |
 | `products` | `0004_products.sql`#L8 | `20261114090000_dual_product_name_format.sql`#L44 (6x) |
+| `scalev_catalog_batches` | `20261215160000_scalev_auto_catalog_pipeline.sql`#L127 | `20261215160000_scalev_auto_catalog_pipeline.sql`#L160 (1x) |
+| `scalev_catalog_jobs` | `20261215160000_scalev_auto_catalog_pipeline.sql`#L164 | `20261215160000_scalev_auto_catalog_pipeline.sql`#L196 (1x) |
+| `scalev_co_templates` | `20261215140000_integrations_hub_scalev_fonnte.sql`#L98 | `20261215140000_integrations_hub_scalev_fonnte.sql`#L122 (1x) |
+| `scalev_connections` | `20261215140000_integrations_hub_scalev_fonnte.sql`#L22 | `20261215140000_integrations_hub_scalev_fonnte.sql`#L54 (1x) |
+| `scalev_variant_mappings` | `20261215160000_scalev_auto_catalog_pipeline.sql`#L63 | `20261215160000_scalev_auto_catalog_pipeline.sql`#L120 (1x) |
+| `scalev_webhook_events` | `20261215150000_scalev_webhook_orders.sql`#L83 | `20261215150000_scalev_webhook_orders.sql`#L98 (1x) |
 | `sessions_config` | `0007_sessions_config.sql`#L8 | `20261113120000_session_active_dev_toggle.sql`#L100 (3x) |
 | `user_product_access` | `0024_dynamic_roles_and_product_access.sql`#L39 | `0024_dynamic_roles_and_product_access.sql`#L167 (1x) |
 | `users` | `0002_users.sql`#L5 | `20261119140000_citta_ai_grup.sql`#L40 (4x) |
@@ -90,7 +100,7 @@
 | `advertiser_performance_year` | `20261120100000_performance_kpi_dan_snapshot.sql` | L252-L455 | 1x | `(p_advertiser_code text, p_product_code text default null)` |
 | `advertiser_status_list` | `0059_status_pages.sql` | L128-L171 | 1x | `()` |
 | `ai_cancel_draft` | `20261119140000_citta_ai_grup.sql` | L391-L420 | 1x | `(p_draft_id uuid, p_group_id text)` |
-| `ai_confirm_draft` | `20261120110000_ad_calendar_auto_incomplete.sql` | L172-L445 | 2x | `(p_actor uuid, p_draft_id uuid, p_group_id text, p_selection integer[] default null)` |
+| `ai_confirm_draft` | `20261215160000_scalev_auto_catalog_pipeline.sql` | L203-L508 | 3x | `(p_actor uuid, p_draft_id uuid, p_group_id text, p_selection integer[] default null)` |
 | `ai_retention` | `20261119140000_citta_ai_grup.sql` | L426-L439 | 1x | `()` |
 | `app_role` | `0027_permission_enforcement.sql` | L2-L4 | 2x | `()` |
 | `batch_remap_orders` | `0029_post_audit_fixes.sql` | L77-L152 | 3x | `(p_order_ids text[], p_canonical_target text, p_parsed jsonb, p_save_alias boolean defa...)` |
@@ -108,6 +118,10 @@
 | `chat_threads_page` | `20261116120000_chat_dan_kalender_event.sql` | L163-L237 | 1x | `(p_actor uuid)` |
 | `checkin_seminar` | `0066_presensi_operator_dan_koreksi_manual.sql` | L41-L217 | 6x | `(p_order_id text, p_source text, p_scanner_user_id uuid, p_tickets integer default null)` |
 | `current_advertiser_id` | `0037_advertiser_role.sql` | L35-L37 | 1x | `()` |
+| `customer_wa_claim` | `20261215170000_customer_wa_automation.sql` | L504-L649 | 1x | `(p_now timestamptz default now(), p_limit integer default 12)` |
+| `customer_wa_enqueue_for_order` | `20261215170000_customer_wa_automation.sql` | L167-L349 | 1x | `(p_order_id text, p_event text, p_now timestamptz default now(), p_sequence_key text de...)` |
+| `customer_wa_mark` | `20261215170000_customer_wa_automation.sql` | L655-L729 | 1x | `(p_job_id uuid, p_status text, p_fonnte_message_id text default null, p_fonnte_device_i...)` |
+| `customer_wa_plan_event_jobs` | `20261215170000_customer_wa_automation.sql` | L355-L498 | 1x | `(p_now timestamptz default now())` |
 | `dashboard_session_summary` | `0064_dashboard_session_summary.sql` | L23-L151 | 1x | `(p_product_code text, p_batch text, p_event_type text default null, p_search text defau...)` |
 | `dashboard_summary` | `20261206160000_dashboard_perf_and_indexes.sql` | L30-L314 | 9x | `(p_search text default null::text, p_date_from date default null::date, p_date_to date ...)` |
 | `delete_ad_spend_card` | `20261121170000_ad_spend_resumes.sql` | L530-L550 | 2x | `(p_actor uuid, p_card_id uuid)` |
@@ -117,10 +131,12 @@
 | `delete_ots_registration` | `0041_ots_registrations.sql` | L144-L167 | 1x | `(p_actor uuid, p_order_id text)` |
 | `delete_unmapped_orders` | `0051_delete_unmapped_orders.sql` | L7-L48 | 1x | `(p_actor_id uuid, p_order_ids text[])` |
 | `developer_reset_data` | `0028_master_configuration_rules.sql` | L140-L220 | 2x | `(p_scopes text[], p_actor_id uuid)` |
-| `export_orders_page` | `20261126150000_orders_page_attendance_paged.sql` | L145-L272 | 7x | `(p_search text DEFAULT NULL::text, p_date_from date DEFAULT NULL::date, p_date_to date ...)` |
+| `export_orders_page` | `20261215150000_scalev_webhook_orders.sql` | L746-L889 | 8x | `(p_search text DEFAULT NULL::text, p_date_from date DEFAULT NULL::date, p_date_to date ...)` |
 | `export_presensi_page` | `20261112150000_presensi_realtime_dan_total_kehadiran.sql` | L250-L465 | 8x | `(p_search text default null, p_date_from date default null, p_date_to date default null...)` |
 | `export_refund_page` | `0063_reschedule_and_refund.sql` | L1531-L1658 | 1x | `(p_search text DEFAULT NULL::text, p_date_from date DEFAULT NULL::date, p_date_to date ...)` |
 | `finish_ad_spend_card` | `20261121170000_ad_spend_resumes.sql` | L198-L224 | 1x | `(p_actor uuid, p_card_id uuid)` |
+| `guard_connection_slug_unique` | `20261215140000_integrations_hub_scalev_fonnte.sql` | L60-L85 | 1x | `()` |
+| `guard_product_fonnte_device_cs` | `20261215140000_integrations_hub_scalev_fonnte.sql` | L187-L215 | 1x | `()` |
 | `has_permission` | `0027_permission_enforcement.sql` | L20-L22 | 1x | `(p_key text)` |
 | `is_app_user` | `0014_functions_domain.sql` | L33-L46 | 1x | `()` |
 | `mark_order_follow_up` | `20261114095000_follow_up_templates.sql` | L138-L185 | 1x | `(p_actor uuid, p_order_id text, p_slot integer)` |
@@ -134,7 +150,7 @@
 | `normalize_payment_identifier` | `0001_extensions.sql` | L40-L50 | 1x | `(p_value text)` |
 | `normalize_product_name` | `20261114090000_dual_product_name_format.sql` | L30-L38 | 1x | `(p_value text)` |
 | `operator_display_name` | `0066_presensi_operator_dan_koreksi_manual.sql` | L22-L35 | 1x | `(p_user_id uuid)` |
-| `orders_page` | `20261126150000_orders_page_attendance_paged.sql` | L14-L143 | 9x | `(p_search text DEFAULT NULL::text, p_date_from date DEFAULT NULL::date, p_date_to date ...)` |
+| `orders_page` | `20261215150000_scalev_webhook_orders.sql` | L599-L744 | 10x | `(p_search text DEFAULT NULL::text, p_date_from date DEFAULT NULL::date, p_date_to date ...)` |
 | `ots_duplicate_candidates` | `20261106062419_ots_source_separation.sql` | L68-L91 | 1x | `(p_actor uuid, p_phone text, p_product_code text, p_batch text, p_session text, p_city ...)` |
 | `ots_finance_report` | `20261106090000_advertiser_notes_and_recent_batches.sql` | L499-L626 | 1x | `(p_actor uuid, p_filters jsonb)` |
 | `ots_phone_key` | `20261106062419_ots_source_separation.sql` | L61-L65 | 1x | `(p_phone text)` |
@@ -146,6 +162,7 @@
 | `presensi_summary` | `20261112150000_presensi_realtime_dan_total_kehadiran.sql` | L471-L613 | 7x | `(p_search text default null, p_date_from date default null, p_date_to date default null...)` |
 | `product_status_list` | `0059_status_pages.sql` | L83-L126 | 1x | `()` |
 | `purge_ad_spend_drafts` | `20261121170000_ad_spend_resumes.sql` | L712-L742 | 1x | `()` |
+| `purge_expired_customer_wa_jobs` | `20261215170000_customer_wa_automation.sql` | L732-L752 | 1x | `(p_retention_days integer default 90)` |
 | `purge_expired_sessions` | `0026_master_features_and_stability.sql` | L185-L201 | 1x | `()` |
 | `purge_expired_unmapped_orders` | `0026_master_features_and_stability.sql` | L134-L176 | 1x | `(p_retention_days int default 90)` |
 | `recent_batches` | `20261106090000_advertiser_notes_and_recent_batches.sql` | L50-L140 | 1x | `(p_product_code text, p_advertiser_code text default null, p_limit integer default 3)` |
@@ -163,7 +180,9 @@
 | `save_role_permissions` | `0058_team_manage_delegation.sql` | L217-L264 | 5x | `(p_actor uuid, p_role text, p_permissions text[], p_create boolean default false, p_nam...)` |
 | `save_seminar_ticket` | `0027_permission_enforcement.sql` | L967-L994 | 2x | `(p_actor uuid, p_scope_key text, p_value_json text)` |
 | `save_webinar_destination` | `0027_permission_enforcement.sql` | L948-L966 | 2x | `(p_actor uuid, p_product_raw text, p_destination text)` |
-| `schema_version` | `20261207100000_ad_spend_kpi_and_permanent_history.sql` | L18-L19 | 70x | `()` |
+| `scalev_catalog_job_claim` | `20261215160000_scalev_auto_catalog_pipeline.sql` | L514-L574 | 1x | `(p_now timestamptz default now(), p_limit integer default 5)` |
+| `scalev_catalog_job_mark` | `20261215160000_scalev_auto_catalog_pipeline.sql` | L577-L658 | 1x | `(p_job_id uuid, p_status text, p_error text default null, p_next_retry_at timestamptz d...)` |
+| `schema_version` | `20261215170000_customer_wa_automation.sql` | L13-L14 | 74x | `()` |
 | `send_chat_message` | `20261116120000_chat_dan_kalender_event.sql` | L309-L419 | 1x | `(p_actor uuid, p_role_id text, p_recipient_id uuid, p_all boolean, p_body text)` |
 | `set_advertiser_products` | `20261121150000_product_assignment_sync.sql` | L428-L468 | 2x | `(p_advertiser_id uuid, p_product_ids uuid[])` |
 | `set_advertiser_status` | `0059_status_pages.sql` | L208-L259 | 1x | `(p_advertiser_id uuid, p_status text)` |
@@ -172,9 +191,11 @@
 | `set_updated_at` | `0001_extensions.sql` | L59-L68 | 1x | `()` |
 | `sync_advertiser_product_mapping` | `20261121150000_product_assignment_sync.sql` | L14-L38 | 1x | `(p_advertiser_id uuid, p_actor uuid default null)` |
 | `sync_advertiser_user_access` | `20261121150000_product_assignment_sync.sql` | L43-L73 | 1x | `(p_advertiser_id uuid)` |
+| `sync_orders_provider_on_insert` | `20261215150000_scalev_webhook_orders.sql` | L51-L64 | 1x | `()` |
 | `tax_report` | `0044_normalize_batch.sql` | L707-L807 | 7x | `(p_dimension text, p_search text DEFAULT NULL::text, p_date_from date DEFAULT NULL::dat...)` |
 | `upsert_connected_order` | `0025_product_aliases_and_multi_connection.sql` | L46-L90 | 2x | `(p_connection_id uuid, p_payload jsonb)` |
 | `upsert_order_webhook` | `0063_reschedule_and_refund.sql` | L426-L713 | 7x | `(p_payload jsonb)` |
+| `upsert_scalev_order` | `20261215150000_scalev_webhook_orders.sql` | L105-L592 | 1x | `(p_connection_id uuid, p_payload jsonb)` |
 | `user_has_business_data` | `0060_team_delete_policy.sql` | L9-L22 | 1x | `(p_user_id uuid)` |
 | `users_revoke_sessions_on_disable` | `0060_team_delete_policy.sql` | L46-L55 | 1x | `()` |
 | `validate_master_change` | `0028_master_configuration_rules.sql` | L118-L134 | 1x | `()` |

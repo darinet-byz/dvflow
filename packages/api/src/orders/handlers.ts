@@ -3,6 +3,7 @@ import { ApiFailure } from '../http/errors'
 import { ok, readJsonObject, readString } from '../http/response'
 import { requirePermission } from '../permissions'
 import type { RouteContext } from '../router'
+import { enqueueCustomerWaBestEffort } from '../customer-wa/dispatcher'
 
 /**
  * Aksi siklus hidup order (A58): reschedule peserta dan refund.
@@ -56,6 +57,9 @@ export async function rescheduleOrder(context: RouteContext): Promise<Response> 
     p_city: city,
     p_reason: reason,
   })
+  await enqueueCustomerWaBestEffort(context.db, result.order_id, 'order_rescheduled', context.now, {
+    sequenceKey: `rs:${context.now.getTime()}`,
+  })
   return ok(result)
 }
 
@@ -70,6 +74,7 @@ export async function refundOrder(context: RouteContext): Promise<Response> {
     p_order_id: orderId,
     p_reason: reason,
   })
+  await enqueueCustomerWaBestEffort(context.db, result.order_id, 'order_refunded', context.now)
   return ok(result)
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { runScheduled } from '../src'
+import { runCustomerWaScheduled, runScalevCatalogScheduled, runScheduled } from '../src'
 
 const env = { APP_BASE_URL: 'https://dvflow.pages.dev/', WA_CRON_SECRET: 'cron-secret' }
 
@@ -32,5 +32,25 @@ describe('WA cron worker', () => {
     await expect(runScheduled({ ...env, APP_BASE_URL: '' }, fetchMock as unknown as typeof fetch))
       .rejects.toThrow('APP_BASE_URL')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('runScalevCatalogScheduled memanggil /api/internal/scalev-catalog/run dengan secret', async () => {
+    const fetchMock = vi.fn(async () => new Response('{"ok":true,"data":{"claimed":2}}', { status: 200 }))
+    const result = await runScalevCatalogScheduled(env, fetchMock as unknown as typeof fetch)
+    expect(result.status).toBe(200)
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://dvflow.pages.dev/api/internal/scalev-catalog/run')
+    expect(init.method).toBe('POST')
+    expect((init.headers as Record<string, string>)['x-wa-cron-secret']).toBe('cron-secret')
+  })
+
+  it('runCustomerWaScheduled memanggil /api/internal/customer-wa/run dengan secret', async () => {
+    const fetchMock = vi.fn(async () => new Response('{"ok":true,"data":{"sent":3}}', { status: 200 }))
+    const result = await runCustomerWaScheduled(env, fetchMock as unknown as typeof fetch)
+    expect(result.status).toBe(200)
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://dvflow.pages.dev/api/internal/customer-wa/run')
+    expect(init.method).toBe('POST')
+    expect((init.headers as Record<string, string>)['x-wa-cron-secret']).toBe('cron-secret')
   })
 })

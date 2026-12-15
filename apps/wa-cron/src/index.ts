@@ -13,10 +13,13 @@ export type WaCronEnv = {
 export type ScheduledResult = { status: number; body: string }
 
 const RUN_PATH = '/api/internal/wa-reminders/run'
+const SCALEV_CATALOG_RUN_PATH = '/api/internal/scalev-catalog/run'
+const CUSTOMER_WA_RUN_PATH = '/api/internal/customer-wa/run'
 const TIMEOUT_MS = 25_000
 
-export async function runScheduled(
+async function triggerInternalPath(
   env: WaCronEnv,
+  path: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ScheduledResult> {
   const base = (env.APP_BASE_URL ?? '').trim().replace(/\/$/, '')
@@ -24,7 +27,7 @@ export async function runScheduled(
   if (!env.WA_CRON_SECRET) throw new Error('WA_CRON_SECRET belum diatur.')
 
   // Cloudflare Workers menolak `redirect: 'error'`; pakai default `follow`.
-  const response = await fetchImpl(`${base}${RUN_PATH}`, {
+  const response = await fetchImpl(`${base}${path}`, {
     method: 'POST',
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: {
@@ -37,6 +40,27 @@ export async function runScheduled(
   return { status: response.status, body }
 }
 
+export async function runScheduled(
+  env: WaCronEnv,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ScheduledResult> {
+  return triggerInternalPath(env, RUN_PATH, fetchImpl)
+}
+
+export async function runScalevCatalogScheduled(
+  env: WaCronEnv,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ScheduledResult> {
+  return triggerInternalPath(env, SCALEV_CATALOG_RUN_PATH, fetchImpl)
+}
+
+export async function runCustomerWaScheduled(
+  env: WaCronEnv,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ScheduledResult> {
+  return triggerInternalPath(env, CUSTOMER_WA_RUN_PATH, fetchImpl)
+}
+
 export default {
   async scheduled(
     _event: unknown,
@@ -44,14 +68,30 @@ export default {
     ctx: { waitUntil(promise: Promise<unknown>): void },
   ): Promise<void> {
     ctx.waitUntil(
-      runScheduled(env)
-        .then((result) => {
-          // Hanya status yang dicatat: body dapat memuat nama pengiklan.
-          console.log(`[wa-cron] run status=${result.status}`)
-        })
-        .catch((error: unknown) => {
-          console.error(`[wa-cron] run gagal: ${error instanceof Error ? error.message : 'unknown'}`)
-        }),
+      Promise.allSettled([
+        runScheduled(env)
+          .then((result) => {
+            // Hanya status yang dicatat: body dapat memuat nama pengiklan.
+            console.log(`[wa-cron] run status=${result.status}`)
+          })
+          .catch((error: unknown) => {
+            console.error(`[wa-cron] run gagal: ${error instanceof Error ? error.message : 'unknown'}`)
+          }),
+        runScalevCatalogScheduled(env)
+          .then((result) => {
+            console.log(`[wa-cron] scalev-catalog status=${result.status}`)
+          })
+          .catch((error: unknown) => {
+            console.error(`[wa-cron] scalev-catalog gagal: ${error instanceof Error ? error.message : 'unknown'}`)
+          }),
+        runCustomerWaScheduled(env)
+          .then((result) => {
+            console.log(`[wa-cron] customer-wa status=${result.status}`)
+          })
+          .catch((error: unknown) => {
+            console.error(`[wa-cron] customer-wa gagal: ${error instanceof Error ? error.message : 'unknown'}`)
+          }),
+      ]),
     )
   },
 }

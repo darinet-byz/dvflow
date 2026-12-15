@@ -130,6 +130,7 @@ export type FakeState = {
   rolePermissions: Array<Record<string, unknown>>
   userProductAccess: Array<Record<string, unknown>>
   orderonlineConnections: Array<Record<string, unknown>>
+  scalevConnections: Array<Record<string, unknown>>
   productAliases: Array<Record<string, unknown>>
   /** Fitur 3.0: WA Admin Bot. */
   waBotSettings: Array<Record<string, unknown>>
@@ -200,6 +201,7 @@ export function createFakeState(
     rolePermissions: seed.rolePermissions ?? [...DEFAULT_ROLE_PERMISSIONS],
     userProductAccess: seed.userProductAccess ?? [],
     orderonlineConnections: [],
+    scalevConnections: [],
     productAliases: [],
     waBotSettings: [],
     waReminderGroups: [],
@@ -1606,6 +1608,8 @@ function rowsOf(state: FakeState, table: string): Array<Record<string, unknown>>
       return state.rolePermissions
     case 'orderonline_connections':
       return state.orderonlineConnections
+    case 'scalev_connections':
+      return state.scalevConnections
     case 'product_aliases':
       return state.productAliases
     case 'user_product_access':

@@ -45,12 +45,28 @@ export async function sendWhatsAppMessage(
   token: string,
   target: string,
   message: string,
-  options: { inboxId?: string } = {},
+  options: {
+    inboxId?: string
+    typing?: boolean
+    duration?: number
+    delay?: string
+    connectOnly?: boolean
+    url?: string
+    filename?: string
+  } = {},
 ): Promise<FonnteSendResult> {
   const base = (env.WA_FONNTE_BASE_URL ?? 'https://api.fonnte.com').replace(/\/$/, '')
   const body = new URLSearchParams({ target, message, countryCode: '62' })
   // A82: `inboxid` membuat balasan Citta tampil sebagai balasan pesan aslinya.
   if (options.inboxId !== undefined && options.inboxId !== '') body.set('inboxid', options.inboxId)
+  if (options.typing === true) body.set('typing', 'true')
+  if (options.duration !== undefined && Number.isFinite(options.duration) && options.duration > 0) {
+    body.set('duration', String(Math.min(Math.round(options.duration), 60)))
+  }
+  if (options.delay !== undefined && options.delay.trim() !== '') body.set('delay', options.delay.trim())
+  if (options.connectOnly !== undefined) body.set('connectOnly', options.connectOnly ? 'true' : 'false')
+  if (options.url !== undefined && options.url.trim() !== '') body.set('url', options.url.trim())
+  if (options.filename !== undefined && options.filename.trim() !== '') body.set('filename', options.filename.trim())
 
   let response: Response
   try {

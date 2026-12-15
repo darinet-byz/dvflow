@@ -309,6 +309,10 @@ describe('A. Authentication', () => {
     // akun. Webhook terbuka karena otorisasinya secret pada path (01 §20);
     // rute peserta terbuka karena Order ID adalah identitas akses (04 §12).
     expect(ROUTES.filter((route) => route.auth === 'none').map((route) => route.path)).toEqual([
+      // A112: cron worker auto-create katalog Scalev; otorisasinya X-WA-Cron-Secret.
+      '/api/internal/scalev-catalog/run',
+      // A111: webhook masuk Scalev; otorisasinya HMAC-SHA256 atas raw body memakai signing secret koneksi.
+      '/api/webhooks/scalev/:connectionId',
       '/api/webhooks/orderonline/:connectionId/:webhookSecret',
       '/api/webhooks/orderonline/:webhookSecret',
       '/api/auth/login',
@@ -317,8 +321,13 @@ describe('A. Authentication', () => {
       '/access/:kodeToko/:orderId',
       '/access/:orderId',
       '/checkin/:orderId',
+      // A113: cron dispatcher otomasi WA Customer (X-WA-Cron-Secret).
+      '/api/internal/customer-wa/run',
       // Fitur 3.0: dipanggil cron Worker; otorisasinya secret header (X-WA-Cron-Secret).
       '/api/internal/wa-reminders/run',
+      // A113: webhook status pesan & status koneksi device Fonnte (deviceId + secret hash).
+      '/api/webhooks/fonnte/status/:deviceId/:secret',
+      '/api/webhooks/fonnte/connect/:deviceId/:secret',
       // A82: webhook masuk Fonnte; otorisasinya secret pada path.
       '/api/webhooks/fonnte/:webhookSecret',
     ])

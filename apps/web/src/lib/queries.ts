@@ -75,8 +75,14 @@ export type AttendanceStatus =
   | 'Cancelled'
 
 /** Satu baris Master Order (PRD §45 + data snapshot untuk drawer). */
+export type OrderProvider = 'orderonline' | 'scalev' | 'ots'
+
 export type OrderRow = {
   source?: 'orderonline' | 'ots'
+  /** A111: platform sumber transaksi (`orderonline`, `scalev`, atau `ots`). */
+  provider?: OrderProvider
+  /** A111: tautan pembayaran (PayLink) bila disediakan platform (mis. Scalev). */
+  payment_link_url?: string | null
   id: string
   order_id: string
   name: string | null

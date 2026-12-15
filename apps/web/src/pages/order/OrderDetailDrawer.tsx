@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Badge, appStatusTone, eventTypeTone } from '../../ui/Badge'
+import { Badge, appStatusTone, eventTypeTone, type BadgeTone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { DetailList } from '../../ui/Card'
 import { Drawer } from '../../ui/Overlay'
@@ -7,6 +7,7 @@ import { useToast } from '../../ui/Toast'
 import { formatDateTime, formatMoney, formatText } from '../../lib/format'
 import { isOtsOrder, participantAccessPath, participantAccessUrl, paymentMethodLabel } from '../../lib/access-link'
 import { supabaseSelect } from '../../lib/supabase-rest'
+import { fetchOrderCustomerWaHistory, type CustomerWaJobRow } from '../../lib/customer-wa'
 import type { OrderRow, RescheduleHistoryRow } from '../../lib/queries'
 import { OrderLifecycleActions } from './OrderLifecycleActions'
 
@@ -32,6 +33,7 @@ export function OrderDetailDrawer({
 }) {
   const toast = useToast()
   const [history, setHistory] = useState<RescheduleHistoryRow[]>([])
+  const [waHistory, setWaHistory] = useState<CustomerWaJobRow[]>([])
   // A27: link resmi memisahkan kode toko: /access/MTIX/283818331.
   const accessUrl = order ? participantAccessUrl(order.order_id) : ''
 
@@ -58,6 +60,24 @@ export function OrderDetailDrawer({
     }
   }, [order?.order_id, order?.rescheduled])
 
+  useEffect(() => {
+    if (order === null) {
+      setWaHistory([])
+      return
+    }
+    let cancelled = false
+    void fetchOrderCustomerWaHistory(order.order_id)
+      .then((res) => {
+        if (!cancelled) setWaHistory(res.items)
+      })
+      .catch(() => {
+        if (!cancelled) setWaHistory([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [order?.order_id])
+
   async function copyAccessLink() {
     if (!accessUrl) return
     try {
@@ -75,6 +95,7 @@ export function OrderDetailDrawer({
           <DetailList
             items={[
               { label: 'Order ID', value: <span className="font-mono">{order.order_id}</span> },
+              { label: 'Platform', value: <OrderPlatformBadge order={order} /> },
               { label: 'Nama', value: formatText(order.name) },
               { label: 'No WA', value: formatText(order.phone) },
               { label: 'Email', value: formatText(order.email) },
@@ -208,6 +229,23 @@ export function OrderDetailDrawer({
                 { label: 'Method', value: formatText(paymentMethodLabel(order.payment_method)) },
                 { label: 'Provider', value: formatText(order.payment_provider) },
                 { label: 'Identifier', value: formatText(order.payment_identifier) },
+                ...(order.payment_link_url
+                  ? [
+                      {
+                        label: 'Link bayar',
+                        value: (
+                          <a
+                            href={order.payment_link_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="break-all font-mono text-[12px] text-primary hover:underline"
+                          >
+                            {order.payment_link_url}
+                          </a>
+                        ),
+                      },
+                    ]
+                  : []),
                 {
                   label: 'Mapping tax',
                   value:
@@ -265,10 +303,61 @@ export function OrderDetailDrawer({
               ]}
             />
           </Section>
+
+          <Section title="Riwayat WA Otomatis">
+            {waHistory.length === 0 ? (
+              <p className="text-[12px] text-ink-soft">Belum ada pesan WhatsApp otomatis untuk order ini.</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {waHistory.slice(0, 10).map((item) => (
+                  <div key={item.id} className="rounded-md border border-line bg-page p-2 text-[12px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-ink">{item.rule_name ?? item.trigger_type}</span>
+                      <Badge
+                        tone={
+                          item.status === 'read' || item.status === 'delivered'
+                            ? 'success'
+                            : item.status === 'failed'
+                              ? 'danger'
+                              : item.status === 'sent'
+                                ? 'primary'
+                                : 'neutral'
+                        }
+                      >
+                        {item.status}
+                      </Badge>
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-ink-soft">
+                      {item.sent_at
+                        ? `Terkirim ${formatDateTime(item.sent_at)}`
+                        : `Jadwal ${formatDateTime(item.scheduled_at)}`}
+                      {item.device_name ? ` · ${item.device_name}` : ''}
+                    </div>
+                    {item.last_error ? (
+                      <div className="mt-0.5 text-[11px] text-danger">{item.last_error}</div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Section>
         </div>
       )}
     </Drawer>
   )
+}
+
+function OrderPlatformBadge({ order }: { order: OrderRow }) {
+  const provider =
+    order.provider ??
+    (order.source === 'ots' || isOtsOrder(order.order_id) ? 'ots' : 'orderonline')
+  const config: Record<'orderonline' | 'scalev' | 'ots', { label: string; tone: BadgeTone }> = {
+    orderonline: { label: 'OrderOnline', tone: 'neutral' },
+    scalev: { label: 'Scalev', tone: 'primary' },
+    ots: { label: 'OTS', tone: 'warning' },
+  }
+  const { label, tone } = config[provider]
+  return <Badge tone={tone}>{label}</Badge>
 }
 
 function eventLabel(batch: string | null | undefined, session: string | null | undefined, city: string | null | undefined): string {

@@ -3,7 +3,7 @@
 > **Auto-generated** oleh `npm run docs:index` (`scripts/generate-indexes.mjs`). Jangan edit manual.
 > **Cara pakai:** Cari ID/topik amendemen di tabel ini, lalu baca **HANYA rentang barisnya** di `docs/AMENDMENTS.md` (jangan baca seluruh 200 KB file).
 
-- **Total entri:** 110 (dari `A1` sampai `A109`, total 2752 baris di `docs/AMENDMENTS.md`)
+- **Total entri:** 114 (dari `A1` sampai `A113`, total 2840 baris di `docs/AMENDMENTS.md`)
 
 | ID | Ringkasan | Baris di `docs/AMENDMENTS.md` |
 |---|---|---|
@@ -116,4 +116,8 @@
 | **A106** | Aturan Baku Isolasi Area QR Tiket Terhadap Mode Malam Perangkat (6 Desember 2026) | L2660-L2683 |
 | **A107** | Product Scope Otomatis di Halaman Template Follow Up (6 Desember 2026) | L2684-L2702 |
 | **A108** | Optimasi Performa Dashboard Skala 50.000+ Order (Single-Pass `dashboard_summary` + Indeks Komposit) | L2703-L2730 |
-| **A109** | Report Spend KPI Akurat per Entry Harian + Retensi Permanen Tiket, Perbandingan & Performa Analitik (7 Desember 2026) | L2731-L2752 |
+| **A109** | Report Spend KPI Akurat per Entry Harian + Retensi Permanen Tiket, Perbandingan & Performa Analitik (7 Desember 2026) | L2731-L2754 |
+| **A110** | Pusat Integrasi & API (`/integrasi`): Koneksi Scalev + Registry Device Fonnte Fail-Closed (15 Desember 2026) | L2755-L2772 |
+| **A111** | Integrasi Scalev Fase 2: Two-Stage Webhook → Master Order Unified "Via Iklan" (15 Desember 2026) | L2773-L2794 |
+| **A112** | Fase 3 Integrasi Scalev: Auto-Create Katalog dari Citta AI/Kalender, Dual-Topology, Sinkronisasi On-Demand, & 2 Output (`/produk-scalev`) (2026-12-15) | L2795-L2819 |
+| **A113** | Fase 4 Integrasi Fonnte: Otomasi WhatsApp Customer, Webhook Status/Koneksi, & Pusat Follow Up WA (2026-12-15) | L2820-L2840 |

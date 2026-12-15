@@ -294,15 +294,23 @@ export async function deleteWebinar(context: RouteContext): Promise<Response> {
  * dari versi sebelumnya dibiarkan tersimpan tetapi diabaikan.
  */
 /**
- * Kode toko koneksi OrderOnline aktif, untuk link peserta `/access/{KODE}/{{order_id}}`
- * (Fitur 2.0 dok 07: Order ID disimpan `KODE-nomor`, jadi kode toko mencegah tabrakan antar toko).
+ * Kode toko koneksi OrderOnline & Scalev aktif, untuk link peserta `/access/{KODE}/{{order_id}}`
+ * (Fitur 2.0 dok 07 & A111: Order ID disimpan `KODE-nomor`, jadi kode toko mencegah tabrakan antar toko).
  * Hanya nama + kode — token/secret koneksi tidak pernah ikut.
  */
 async function loadStoreCodes(context: RouteContext): Promise<{ name: string; slug: string }[]> {
-  const rows = await context.db.selectRows<{ name: string; slug: string | null }>(
-    'orderonline_connections', { active: 'is.true', order: 'slug.asc' }, 'name,slug',
-  )
-  return rows.filter((row) => row.slug).map((row) => ({ name: row.name, slug: row.slug as string }))
+  const [ooRows, scalevRows] = await Promise.all([
+    context.db.selectRows<{ name: string; slug: string | null }>(
+      'orderonline_connections', { active: 'is.true', order: 'slug.asc' }, 'name,slug',
+    ),
+    context.db.selectRows<{ name: string; slug: string | null }>(
+      'scalev_connections', { active: 'is.true', order: 'slug.asc' }, 'name,slug',
+    ).catch(() => []),
+  ])
+  return [...ooRows, ...scalevRows]
+    .filter((row): row is { name: string; slug: string } => typeof row.slug === 'string' && row.slug.trim() !== '')
+    .map((row) => ({ name: row.name, slug: row.slug }))
+    .sort((a, b) => a.slug.localeCompare(b.slug))
 }
 
 export type SeminarTicketRuleValue = {

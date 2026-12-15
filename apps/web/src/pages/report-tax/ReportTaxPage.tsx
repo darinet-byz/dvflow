@@ -59,7 +59,10 @@ function groupLabel(dimension: string, label: string): string {
   if (dimension !== 'payment_method') return label
   const name = PAYMENT_LABELS[label.toLowerCase()]
   // A29: kode OTS (ots_tunai/ots_transfer/ots_qris) bukan channel OrderOnline.
-  return name ? `${name} (${label})` : paymentMethodLabel(label) ?? label
+  if (name) {
+    return name.toLowerCase() === label.toLowerCase() ? name : `${name} (${label})`
+  }
+  return paymentMethodLabel(label) ?? label
 }
 
 const COLUMNS: readonly TableColumn[] = [

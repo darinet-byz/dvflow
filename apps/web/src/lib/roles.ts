@@ -23,6 +23,7 @@ export const PATH_PERMISSION_MAP: Record<string, string> = {
   '/presensi': 'operasional.presensi',
   '/kalender': 'operasional.event_calendar',
   '/generator': 'operasional.generator',
+  '/produk-scalev': 'operasional.generator',
   '/report-spend': 'operasional.report_spend',
   '/performa': 'operasional.analytics',
   // A59: URL lama diarahkan ke Dashboard; aksesnya mengikuti izin Dashboard.
@@ -70,6 +71,8 @@ export function canAccessPath(user: ProfileOrRole, path: string): boolean {
   if (path === '/add-team') return !!permissions?.includes('team.manage') || (!!permissions?.includes('config.produk') && typeof user === 'object' && hasAllProductAccess(user))
   if (path === '/status') return !!permissions?.some((p) => p === 'operasional.product_status' || p === 'operasional.advertiser_status')
   if (path === '/akses-peserta') return !!permissions?.some((p) => p === 'config.zoom' || p === 'config.tiket')
+  if (path === '/integrasi') return !!permissions?.some((p) => p === 'config.integrasi' || p === 'config.wa_bot')
+  if (path === '/produk-scalev') return !!permissions?.some((p) => p === 'operasional.generator' || p === 'config.integrasi' || p === 'operasional.event_calendar')
   const required = PATH_PERMISSION_MAP[path]
   return !!required && !!permissions?.includes(required)
 }

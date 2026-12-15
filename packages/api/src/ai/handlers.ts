@@ -20,6 +20,12 @@ import {
   type NormalizedAddItem,
 } from './parser'
 import { dedupeKeyFor, parseAiCommand, parseFonntePayload, type ParsedAiCommand } from './webhook'
+import {
+  enqueueScalevCatalogFromCitta,
+  estimateScalevPreview,
+  type EnqueueFromCittaResult,
+  type ScalevPreviewSummary,
+} from './scalev-enqueue'
 
 /**
  * Citta - DVFLOW AI (A82, A86, A102).
@@ -301,10 +307,15 @@ export async function confirmAiDraft(context: RouteContext): Promise<Response> {
     p_selection: null,
   })) ?? { status: 'NOT_FOUND' }
 
-  const summary = renderConfirmResult(draft, result, null)
+  let scalevQueue: EnqueueFromCittaResult | null = null
+  if (draft.command === 'add' && result.status === 'CONFIRMED' && (result.created_ids?.length ?? 0) > 0) {
+    scalevQueue = await enqueueScalevCatalogFromCitta(context, draft, result.created_ids ?? []).catch(() => null)
+  }
+
+  const summary = renderConfirmResult(draft, result, null, scalevQueue)
   const shouldSend = result.status === 'CONFIRMED' || result.status === 'FAILED'
   const groupMessageSent = shouldSend ? await reply(context, draft.wa_group_id, summary, null) : false
-  return ok({ ...result, group_message_sent: groupMessageSent, summary })
+  return ok({ ...result, scalev_queue: scalevQueue, group_message_sent: groupMessageSent, summary })
 }
 
 /** GET /api/ai/runs */
@@ -505,6 +516,13 @@ async function handleAdd(
 
   const firstDate = [...valid].map((item) => item.event_date).sort()[0] ?? null
   const adDeadline = firstDate === null ? null : adDeadlineFor(firstDate, today)
+  const scalevPreview = await estimateScalevPreview(
+    context,
+    product.id,
+    normalized.items,
+    normalized.batch,
+    normalized.advertiserCodes,
+  ).catch(() => null)
   const draft = await createDraft(context, group, product, 'add', text, member, {
     items: normalized.items,
     batch: normalized.batch,
@@ -522,6 +540,7 @@ async function handleAdd(
       normalized.advertiserCodes,
       productAdvertisers,
       adDeadline,
+      scalevPreview,
     ),
     null,
   )
@@ -671,8 +690,13 @@ async function handleConfirmation(
     p_selection: number === null ? null : [number],
   })) ?? { status: 'NOT_FOUND' }
 
-  const replySent = await reply(context, group.target, renderConfirmResult(draft, result, number), null)
-  return ok({ status: result.status, saved: result.saved ?? 0, reply_sent: replySent })
+  let scalevQueue: EnqueueFromCittaResult | null = null
+  if (draft.command === 'add' && result.status === 'CONFIRMED' && (result.created_ids?.length ?? 0) > 0) {
+    scalevQueue = await enqueueScalevCatalogFromCitta(context, draft, result.created_ids ?? []).catch(() => null)
+  }
+
+  const replySent = await reply(context, group.target, renderConfirmResult(draft, result, number, scalevQueue), null)
+  return ok({ status: result.status, saved: result.saved ?? 0, scalev_queue: scalevQueue, reply_sent: replySent })
 }
 
 // ---------------------------------------------------------------------------
@@ -924,6 +948,7 @@ function renderAddPreview(
   advertiserCodes: string[],
   productAdvertisers: ProductAdvertiserRow[],
   adDeadline: { date: string; rule: 'H-21' | 'H-14' } | null,
+  scalevPreview: ScalevPreviewSummary | null = null,
 ): string {
   const lines: string[] = ['*Cek dulu - belum disimpan*', '', `Produk: ${product.code} - ${product.name}`, '']
   items.forEach((item, index) => {
@@ -932,7 +957,8 @@ function renderAddPreview(
       lines.push('')
       return
     }
-    lines.push(`${index + 1}. ${item.category}${item.category_source === 'location' ? ' (dari lokasi)' : ''}`)
+    const sessionSuffix = item.session_code ? ` • Sesi ${item.session_code}` : ''
+    lines.push(`${index + 1}. ${item.category}${sessionSuffix}${item.category_source === 'location' ? ' (dari lokasi)' : ''}`)
     lines.push(`   ${formatDateIdWithDay(item.event_date)}, ${item.start_time} WIB`)
     if (item.city !== null) lines.push(`   Kota: ${item.city}`)
     lines.push(`   Lokasi: ${item.location}`)
@@ -949,6 +975,15 @@ function renderAddPreview(
   }
   if (batch === null || advertiserLabels.length === 0) {
     lines.push('Data bertanda (!) tetap disimpan dan bisa dilengkapi di Kalender Iklan.')
+  }
+  if (scalevPreview !== null) {
+    if (scalevPreview.missingDetail !== null) {
+      lines.push(scalevPreview.missingDetail)
+    } else if (scalevPreview.readyProducts > 0) {
+      lines.push(
+        `Scalev (${scalevPreview.connectionName}): estimasi ${scalevPreview.readyProducts} produk (${scalevPreview.readyVariants} varian) akan dibuat otomatis.`,
+      )
+    }
   }
   lines.push('')
 
@@ -995,7 +1030,12 @@ function renderDeletePreview(product: ProductRow, candidates: CandidateRow[]): s
   return clampMessage(lines.join('\n'))
 }
 
-function renderConfirmResult(draft: DraftRow, result: ConfirmResult, number: number | null): string {
+function renderConfirmResult(
+  draft: DraftRow,
+  result: ConfirmResult,
+  number: number | null,
+  scalevQueue: EnqueueFromCittaResult | null = null,
+): string {
   if (result.status === 'EXPIRED') return 'Draft sudah kedaluwarsa. Kirim ulang perintah //add atau //delete.'
   if (result.status === 'NOT_PENDING') return 'Draft ini sudah diproses sebelumnya.'
   if (result.status === 'WRONG_GROUP') return 'Draft ini bukan milik grup ini.'
@@ -1047,6 +1087,13 @@ function renderConfirmResult(draft: DraftRow, result: ConfirmResult, number: num
     if ((result.ad_calendar_skipped ?? 0) > 0) {
       lines.push(`! ${result.ad_calendar_skipped} deadline dilewati (sudah ada baris manual).`)
     }
+  }
+
+  if (scalevQueue?.enqueued) {
+    lines.push('')
+    lines.push(
+      `🚀 Scalev (${scalevQueue.connectionName}): ${scalevQueue.jobs} produk (${scalevQueue.variants} varian) masuk antrean otomatis. Ringkasan akan dikirim setelah selesai.`,
+    )
   }
 
   if (skipped > 0) {

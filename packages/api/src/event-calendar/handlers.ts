@@ -15,6 +15,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/
 const CATEGORIES = ['Seminar', 'Webinar', 'Workshop'] as const
+const PUBLISH_STATUSES = ['open', 'limited', 'sold_out', 'hidden'] as const
 const MAX_LOCATION = 200
 const MAX_CITY = 80
 const MAX_RANGE_DAYS = 400
@@ -27,6 +28,13 @@ type EventRow = {
   start_time: string
   location: string
   city: string | null
+  batch: string | null
+  session_code: string | null
+  event_type_code: string | null
+  price: number | string | null
+  quota: number | null
+  publish_status: string
+  limited_label: string | null
   source: string
   ai_draft_id: string | null
   created_by: string | null
@@ -65,7 +73,7 @@ export async function listEventCalendar(context: RouteContext): Promise<Response
     context.db.selectRows<EventRow>(
       'event_calendar',
       query,
-      'id,product_code,category,event_date,start_time,location,city,source,ai_draft_id,created_by,updated_by,created_at,updated_at',
+      'id,product_code,category,event_date,start_time,location,city,batch,session_code,event_type_code,price,quota,publish_status,limited_label,source,ai_draft_id,created_by,updated_by,created_at,updated_at',
     ),
     context.db.selectRows<ProductRow>('products', { active: 'is.true', order: 'code.asc' }, 'code,name'),
   ])
@@ -93,6 +101,13 @@ export async function createEventCalendar(context: RouteContext): Promise<Respon
       start_time: input.startTime,
       location: input.location,
       city: input.city,
+      ...(input.batch !== undefined ? { batch: input.batch } : {}),
+      ...(input.sessionCode !== undefined ? { session_code: input.sessionCode } : {}),
+      ...(input.eventTypeCode !== undefined ? { event_type_code: input.eventTypeCode } : {}),
+      ...(input.price !== undefined ? { price: input.price } : {}),
+      ...(input.quota !== undefined ? { quota: input.quota } : {}),
+      ...(input.publishStatus !== undefined ? { publish_status: input.publishStatus } : {}),
+      ...(input.limitedLabel !== undefined ? { limited_label: input.limitedLabel } : {}),
       source: 'manual',
       created_by: actor.id,
       updated_by: actor.id,
@@ -118,6 +133,13 @@ export async function updateEventCalendar(context: RouteContext): Promise<Respon
       start_time: input.startTime,
       location: input.location,
       city: input.city,
+      ...(input.batch !== undefined ? { batch: input.batch } : {}),
+      ...(input.sessionCode !== undefined ? { session_code: input.sessionCode } : {}),
+      ...(input.eventTypeCode !== undefined ? { event_type_code: input.eventTypeCode } : {}),
+      ...(input.price !== undefined ? { price: input.price } : {}),
+      ...(input.quota !== undefined ? { quota: input.quota } : {}),
+      ...(input.publishStatus !== undefined ? { publish_status: input.publishStatus } : {}),
+      ...(input.limitedLabel !== undefined ? { limited_label: input.limitedLabel } : {}),
       updated_by: context.claims?.sub ?? null,
     },
   )
@@ -141,6 +163,13 @@ async function readEventInput(context: RouteContext): Promise<{
   startTime: string
   location: string
   city: string | null
+  batch?: string | null
+  sessionCode?: string | null
+  eventTypeCode?: string | null
+  price?: number | null
+  quota?: number | null
+  publishStatus?: string
+  limitedLabel?: string | null
 }> {
   const body = await readJsonObject(context.request)
   const productCode = (readString(body, 'product_code') ?? '').trim()
@@ -163,6 +192,63 @@ async function readEventInput(context: RouteContext): Promise<{
     throw new ApiFailure('INVALID_ARGUMENT', undefined, 'Kota terlalu panjang (maks 80 karakter).')
   }
 
+  let batch: string | null | undefined
+  if ('batch' in body) {
+    const raw = (readString(body, 'batch') ?? '').trim()
+    if (raw.length > 32) throw new ApiFailure('INVALID_ARGUMENT', undefined, 'Batch maksimal 32 karakter.')
+    batch = raw === '' ? null : raw
+  }
+  let sessionCode: string | null | undefined
+  if ('session_code' in body) {
+    const raw = (readString(body, 'session_code') ?? '').trim().toUpperCase()
+    if (raw !== '' && !/^[A-Z0-9]{1,10}$/.test(raw)) {
+      throw new ApiFailure('INVALID_ARGUMENT', undefined, 'Kode sesi maksimal 10 karakter alfanumerik.')
+    }
+    sessionCode = raw === '' ? null : raw
+  }
+  let eventTypeCode: string | null | undefined
+  if ('event_type_code' in body) {
+    const raw = (readString(body, 'event_type_code') ?? '').trim().toUpperCase()
+    if (raw !== '' && !/^[A-Z0-9]{1,10}$/.test(raw)) {
+      throw new ApiFailure('INVALID_ARGUMENT', undefined, 'Kode jenis acara maksimal 10 karakter alfanumerik.')
+    }
+    eventTypeCode = raw === '' ? null : raw
+  }
+  let price: number | null | undefined
+  if ('price' in body) {
+    const raw = body['price']
+    if (raw === null || raw === '') price = null
+    else {
+      const n = Number(raw)
+      if (!Number.isFinite(n) || n < 0) throw new ApiFailure('INVALID_ARGUMENT', undefined, 'Harga tiket tidak valid.')
+      price = Math.round(n * 100) / 100
+    }
+  }
+  let quota: number | null | undefined
+  if ('quota' in body) {
+    const raw = body['quota']
+    if (raw === null || raw === '') quota = null
+    else {
+      const n = Number(raw)
+      if (!Number.isInteger(n) || n < 0) throw new ApiFailure('INVALID_ARGUMENT', undefined, 'Kuota peserta harus bilangan bulat >= 0.')
+      quota = n
+    }
+  }
+  let publishStatus: string | undefined
+  if ('publish_status' in body && body['publish_status'] !== undefined) {
+    const raw = (readString(body, 'publish_status') ?? '').trim()
+    if (!(PUBLISH_STATUSES as readonly string[]).includes(raw)) {
+      throw new ApiFailure('INVALID_ARGUMENT', undefined, 'Status publikasi harus open, limited, sold_out, atau hidden.')
+    }
+    publishStatus = raw
+  }
+  let limitedLabel: string | null | undefined
+  if ('limited_label' in body) {
+    const raw = (readString(body, 'limited_label') ?? '').trim()
+    if (raw.length > 60) throw new ApiFailure('INVALID_ARGUMENT', undefined, 'Label kuota terbatas maksimal 60 karakter.')
+    limitedLabel = raw === '' ? null : raw
+  }
+
   const code = normalizeCode(productCode) ?? ''
   const products = await context.db.selectRows<ProductRow>('products', { code: `eq.${code}` }, 'code,name')
   const product = products[0]
@@ -177,6 +263,13 @@ async function readEventInput(context: RouteContext): Promise<{
     startTime: startTime.slice(0, 5),
     location,
     city: cityRaw === '' ? null : cityRaw,
+    batch,
+    sessionCode,
+    eventTypeCode,
+    price,
+    quota,
+    publishStatus,
+    limitedLabel,
   }
 }
 

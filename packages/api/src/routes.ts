@@ -1,5 +1,23 @@
 import type { Route } from './router'
 import { listConnections, saveConnection, connectionWebhookUrl, testConnection, deleteConnection } from './integrations/handlers'
+import {
+  deleteScalevCoTemplate,
+  deleteScalevConnection,
+  listScalevCoTemplates,
+  listScalevConnections,
+  saveScalevCoTemplate,
+  saveScalevConnection,
+  scalevConnectionWebhook,
+  testScalevConnectionHandler,
+} from './scalev/connections'
+import {
+  checkFonnteDeviceStatus,
+  deleteFonnteDevice,
+  fonnteDeviceWebhook,
+  listFonnteDevices,
+  saveFonnteDevice,
+  saveProductFonnteDevice,
+} from './fonnte/devices'
 import { changePassword, login, logout, refresh } from './auth/handlers'
 import { createConfig, deactivateConfig, getPlatformFee, savePlatformFee, updateConfig } from './config/handlers'
 import {
@@ -36,6 +54,15 @@ import { createEventCalendar, deleteEventCalendar, listEventCalendar, updateEven
 import { createAdCalendar, deleteAdCalendar, listAdCalendar, updateAdCalendar } from './ad-calendar/handlers'
 import { cancelAiDraft, confirmAiDraft, fonnteWebhook, getAiSettings, listAiDrafts, listAiRuns, saveAiSettings, testAiSettings } from './ai/handlers'
 import { getPerformanceKpi, savePerformanceKpi } from './performance/handlers'
+import { scalevWebhook } from './scalev/webhook-handler'
+import {
+  generateScalevCatalog,
+  listScalevCatalog,
+  retryScalevCatalogJob,
+  runScalevCatalogWorker,
+  updateScalevCatalogMapping,
+} from './scalev/catalog-generator'
+import { syncScalevProducts } from './scalev/catalog-sync'
 import { orderOnlineWebhook } from './webhooks/handlers'
 import { batchRemapOrders, deleteAlias, deleteUnmappedOrders, listAliases, listUnmappedOrders, saveAlias, syncUnmappedOrders } from './aliases/handlers'
 import { getDataSummary, purgeExpiredUnmapped, resetData } from './developer/handlers'
@@ -56,6 +83,20 @@ import {
   waBotTestPreview,
   waBotTestSend,
 } from './wa-bot/handlers'
+import {
+  cancelCustomerWaJob,
+  createCustomerWaRule,
+  deleteCustomerWaRule,
+  getOrderCustomerWaHistory,
+  listCustomerWaJobs,
+  listCustomerWaRules,
+  retryCustomerWaJob,
+  sendManualOrderWa,
+  testSendCustomerWaRule,
+  updateCustomerWaRule,
+} from './customer-wa/handlers'
+import { runCustomerWaDispatcher } from './customer-wa/dispatcher'
+import { fonnteConnectWebhook, fonnteStatusWebhook } from './fonnte/status-webhook'
 
 /**
  * Tabel rute backend (03 §4–§7, §13, §14).
@@ -84,6 +125,32 @@ export const ROUTES: Route[] = [
   { method: 'DELETE', path: '/api/integrations/orderonline/:id', handler: deleteConnection, auth: 'access' },
   { method: 'GET', path: '/api/integrations/orderonline/:id/webhook', handler: connectionWebhookUrl, auth: 'access' },
   { method: 'POST', path: '/api/integrations/orderonline/:id/test', handler: testConnection, auth: 'access' },
+  // Fase 1: Koneksi Scalev + Template CO Page (rute statis co-templates sebelum :id).
+  { method: 'GET', path: '/api/integrations/scalev/co-templates', handler: listScalevCoTemplates, auth: 'access' },
+  { method: 'POST', path: '/api/integrations/scalev/co-templates', handler: saveScalevCoTemplate, auth: 'access' },
+  { method: 'DELETE', path: '/api/integrations/scalev/co-templates/:id', handler: deleteScalevCoTemplate, auth: 'access' },
+  { method: 'GET', path: '/api/integrations/scalev', handler: listScalevConnections, auth: 'access' },
+  { method: 'POST', path: '/api/integrations/scalev', handler: saveScalevConnection, auth: 'access' },
+  { method: 'PATCH', path: '/api/integrations/scalev/:id', handler: saveScalevConnection, auth: 'access' },
+  { method: 'DELETE', path: '/api/integrations/scalev/:id', handler: deleteScalevConnection, auth: 'access' },
+  { method: 'GET', path: '/api/integrations/scalev/:id/webhook', handler: scalevConnectionWebhook, auth: 'access' },
+  { method: 'POST', path: '/api/integrations/scalev/:id/test', handler: testScalevConnectionHandler, auth: 'access' },
+  // Fase 3 (A112): Katalog Scalev (Dual-Topology, 2 Output, Sinkronisasi On-Demand, & Cron Worker).
+  { method: 'GET', path: '/api/scalev/catalog', handler: listScalevCatalog, auth: 'access' },
+  { method: 'POST', path: '/api/scalev/catalog/generate', handler: generateScalevCatalog, auth: 'access' },
+  { method: 'POST', path: '/api/scalev/catalog/jobs/:id/retry', handler: retryScalevCatalogJob, auth: 'access' },
+  { method: 'PATCH', path: '/api/scalev/catalog/:id', handler: updateScalevCatalogMapping, auth: 'access' },
+  { method: 'POST', path: '/api/scalev/connections/:id/sync-products', handler: syncScalevProducts, auth: 'access' },
+  { method: 'POST', path: '/api/internal/scalev-catalog/run', handler: runScalevCatalogWorker, auth: 'none' },
+  // Fase 1: Registry Device Fonnte + Pemetaan 1 Produk = 1 Nomor CS (fail-closed).
+  { method: 'PUT', path: '/api/integrations/fonnte/product-assignments/:productId', handler: saveProductFonnteDevice, auth: 'access' },
+  { method: 'GET', path: '/api/integrations/fonnte', handler: listFonnteDevices, auth: 'access' },
+  { method: 'POST', path: '/api/integrations/fonnte', handler: saveFonnteDevice, auth: 'access' },
+  { method: 'PATCH', path: '/api/integrations/fonnte/:id', handler: saveFonnteDevice, auth: 'access' },
+  { method: 'DELETE', path: '/api/integrations/fonnte/:id', handler: deleteFonnteDevice, auth: 'access' },
+  { method: 'GET', path: '/api/integrations/fonnte/:id/webhook', handler: fonnteDeviceWebhook, auth: 'access' },
+  { method: 'POST', path: '/api/integrations/fonnte/:id/check', handler: checkFonnteDeviceStatus, auth: 'access' },
+  { method: 'POST', path: '/api/webhooks/scalev/:connectionId', handler: scalevWebhook, auth: 'none' },
   { method: 'POST', path: '/api/webhooks/orderonline/:connectionId/:webhookSecret', handler: orderOnlineWebhook, auth: 'none' },
   // Ingestion.
   {
@@ -155,6 +222,18 @@ export const ROUTES: Route[] = [
   { method: 'POST', path: '/api/orders/:orderId/follow-up', handler: markFollowUp, auth: 'access' },
   { method: 'GET', path: '/api/follow-up-templates', handler: getFollowUpTemplates, auth: 'access' },
   { method: 'PUT', path: '/api/follow-up-templates', handler: saveFollowUpTemplates, auth: 'access' },
+  // Fase 4 (A113): Otomasi WA Customer via Fonnte (aturan, antrean, kirim manual gateway, riwayat order).
+  { method: 'GET', path: '/api/customer-wa/rules', handler: listCustomerWaRules, auth: 'access' },
+  { method: 'POST', path: '/api/customer-wa/rules', handler: createCustomerWaRule, auth: 'access' },
+  { method: 'POST', path: '/api/customer-wa/rules/:id/test-send', handler: testSendCustomerWaRule, auth: 'access' },
+  { method: 'PATCH', path: '/api/customer-wa/rules/:id', handler: updateCustomerWaRule, auth: 'access' },
+  { method: 'DELETE', path: '/api/customer-wa/rules/:id', handler: deleteCustomerWaRule, auth: 'access' },
+  { method: 'GET', path: '/api/customer-wa/jobs', handler: listCustomerWaJobs, auth: 'access' },
+  { method: 'POST', path: '/api/customer-wa/jobs/:id/cancel', handler: cancelCustomerWaJob, auth: 'access' },
+  { method: 'POST', path: '/api/customer-wa/jobs/:id/retry', handler: retryCustomerWaJob, auth: 'access' },
+  { method: 'POST', path: '/api/customer-wa/orders/:orderId/send', handler: sendManualOrderWa, auth: 'access' },
+  { method: 'GET', path: '/api/customer-wa/orders/:orderId/history', handler: getOrderCustomerWaHistory, auth: 'access' },
+  { method: 'POST', path: '/api/internal/customer-wa/run', handler: runCustomerWaDispatcher, auth: 'none' },
   // A29: pendaftaran peserta OTS (bayar di lokasi).
   { method: 'GET', path: '/api/ots/duplicates', handler: otsDuplicates, auth: 'access' },
   { method: 'GET', path: '/api/ots/events', handler: listOtsEvents, auth: 'access' },
@@ -219,6 +298,9 @@ export const ROUTES: Route[] = [
   { method: 'POST', path: '/api/ai/drafts/:id/cancel', handler: cancelAiDraft, auth: 'access' },
   { method: 'POST', path: '/api/ai/drafts/:id/confirm', handler: confirmAiDraft, auth: 'access' },
   { method: 'GET', path: '/api/ai/runs', handler: listAiRuns, auth: 'access' },
+  // Fase 4 (A113): Webhook status pengiriman & koneksi perangkat Fonnte (otorisasi deviceId + secret hash).
+  { method: 'POST', path: '/api/webhooks/fonnte/status/:deviceId/:secret', handler: fonnteStatusWebhook, auth: 'none' },
+  { method: 'POST', path: '/api/webhooks/fonnte/connect/:deviceId/:secret', handler: fonnteConnectWebhook, auth: 'none' },
   { method: 'POST', path: '/api/webhooks/fonnte/:webhookSecret', handler: fonnteWebhook, auth: 'none' },
 
   // A83: KPI tiket global per bulan untuk halaman Performa.

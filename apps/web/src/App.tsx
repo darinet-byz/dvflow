@@ -19,6 +19,7 @@ import { KonfigurasiProdukPage } from './pages/config/KonfigurasiProdukPage'
 import { FollowUpTemplatePage } from './pages/follow-up/FollowUpTemplatePage'
 import { KonfigurasiTaxPage } from './pages/config/KonfigurasiTaxPage'
 import { GeneratorPage } from './pages/generator/GeneratorPage'
+import { ScalevCatalogPage } from './pages/scalev/ScalevCatalogPage'
 import { ProfilePage } from './pages/profile/ProfilePage'
 import { ReportTaxPage } from './pages/report-tax/ReportTaxPage'
 import { ReportSpendPage } from './pages/report-spend/ReportSpendPage'
@@ -102,6 +103,7 @@ export function App() {
           <Route path="/status-produk" element={<Navigate to="/status?tab=produk" replace />} />
           <Route path="/status-advertiser" element={<Navigate to="/status?tab=advertiser" replace />} />
           <Route path="/generator" element={<GeneratorPage />} />
+          <Route path="/produk-scalev" element={<RoleGuard path="/produk-scalev"><ScalevCatalogPage /></RoleGuard>} />
           <Route path="/add-team" element={<RoleGuard path="/add-team"><TeamPage /></RoleGuard>} />
           {/* A103: Konfigurasi Zoom & Barcode/Tiket digabung bertab; URL lama tetap diarahkan. */}
           <Route path="/akses-peserta" element={<RoleGuard path="/akses-peserta"><AccessConfigHubPage /></RoleGuard>} />
