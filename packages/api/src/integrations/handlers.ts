@@ -86,11 +86,14 @@ export async function testConnection(context: RouteContext): Promise<Response> {
     return ok({ connected, message: connected ? 'Token API berhasil terhubung ke OrderOnline.' : 'Token ditolak OrderOnline. Periksa personal access token dan status akun.' })
   } catch { return ok({ connected: false, message: 'OrderOnline belum dapat dihubungi. Coba lagi nanti.' }) }
 }
-export async function validateConnectionWebhook(context: RouteContext): Promise<boolean> {
+export async function resolveConnectedWebhook(context: RouteContext): Promise<{ id: string; slug: string } | null> {
   let row: Connection
-  try { row = await getConnection(context) } catch (e) { if (e instanceof ApiFailure && e.code === 'NOT_FOUND') return false; throw e }
-  if (!row.active) return false
-  return await hash(context.params['webhookSecret'] ?? '') === row.webhook_secret_hash
+  try { row = await getConnection(context) } catch (e) { if (e instanceof ApiFailure && e.code === 'NOT_FOUND') return null; throw e }
+  if (!row.active) return null
+  return await hash(context.params['webhookSecret'] ?? '') === row.webhook_secret_hash ? { id: row.id, slug: row.slug } : null
+}
+export async function validateConnectionWebhook(context: RouteContext): Promise<boolean> {
+  return (await resolveConnectedWebhook(context)) !== null
 }
 export async function deleteConnection(context: RouteContext): Promise<Response> {
   await requirePermissions(context, ['action.delete_master', 'config.integrasi'])

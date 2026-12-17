@@ -1,6 +1,7 @@
 import {
   UnsupportedOrderStatusError,
   WEBHOOK_MAX_BODY_BYTES,
+  isCompletionRawStatus,
   normalizeAppStatus,
   parseProductRaw,
   validateCanonicalOrderWebhook,
@@ -18,7 +19,7 @@ import { DbError } from '../db/types'
 import { fail, ok } from '../http/response'
 import type { RouteContext } from '../router'
 import { adaptOrderOnlineWebhook } from './adapter'
-import { validateConnectionWebhook } from '../integrations/handlers'
+import { resolveConnectedWebhook } from '../integrations/handlers'
 import { enqueueCustomerWaBestEffort } from '../customer-wa/dispatcher'
 
 /**
@@ -37,7 +38,13 @@ import { enqueueCustomerWaBestEffort } from '../customer-wa/dispatcher'
  */
 export async function orderOnlineWebhook(context: RouteContext): Promise<Response> {
   const connected = !!context.params['connectionId']
-  if (connected ? !await validateConnectionWebhook(context) : !isWebhookSecretValid(context)) return fail('NOT_FOUND')
+  let connection: { id: string; slug: string } | null = null
+  if (connected) {
+    connection = await resolveConnectedWebhook(context)
+    if (!connection) return fail('NOT_FOUND')
+  } else if (!isWebhookSecretValid(context)) {
+    return fail('NOT_FOUND')
+  }
 
   const body = await readJsonWithinLimit(context.request, WEBHOOK_MAX_BODY_BYTES)
   if (!body.ok) {
@@ -88,6 +95,35 @@ export async function orderOnlineWebhook(context: RouteContext): Promise<Respons
       summary: { raw_status: canonical.rawStatus, shape: adapted.shape },
     })
     return fail('UNSUPPORTED_ORDER_STATUS')
+  }
+
+  // Jika order sudah Paid (mis. dari processing sebelumnya) lalu datang complete/completed,
+  // jangan lakukan apa-apa pada DB dan balas 200 OK ke OrderOnline.
+  if (isCompletionRawStatus(canonical.rawStatus)) {
+    const slug = connection?.slug
+    const effectiveOrderId =
+      slug && !canonical.orderId.startsWith(`${slug}-`)
+        ? `${slug}-${canonical.orderId}`
+        : canonical.orderId
+    const existing = await context.db.selectRows<{ order_id: string; app_status: string }>(
+      'orders',
+      { order_id: `eq.${effectiveOrderId}` },
+      'order_id,app_status',
+    )
+    if (existing[0]?.app_status === 'Paid') {
+      await logWebhook(context, {
+        outcome: 'accepted',
+        errorCode: null,
+        orderId: canonical.orderId,
+        summary: {
+          shape: adapted.shape,
+          action: 'noop_already_paid',
+          raw_status: canonical.rawStatus,
+          app_status: appStatus,
+        },
+      })
+      return ok({ order_id: existing[0].order_id, action: 'noop_already_paid' })
+    }
   }
 
   const config = await loadProductConfig(context.db)

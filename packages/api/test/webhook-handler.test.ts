@@ -352,3 +352,38 @@ describe('webhook: pemetaan dikunci walau alias dihapus (A17)', () => {
     expect(state.webhookLogs.at(-1)?.['payload_sanitized']).toMatchObject({ mapping_kept: true })
   })
 })
+
+describe('webhook: complete/completed saat order sudah Paid', () => {
+  it('order baru berstatus completed -> dipetakan Paid dan disimpan', async () => {
+    const { state, api } = await setup()
+    const res = await post(api, { body: coFormOrder({ status: 'completed' }) })
+    expect(res.status).toBe(200)
+    const body = await readBody<SuccessBody>(res)
+    expect(body.data.action).toBe('inserted')
+    expect(state.orders.find((r) => r['order_id'] === '281343516')?.['app_status']).toBe('Paid')
+  })
+
+  it('order sudah Paid (processing), datang complete/completed -> tidak menyentuh DB dan balas 200 OK', async () => {
+    const { state, api } = await setup()
+    expect((await post(api, { body: coFormOrder({ status: 'processing' }) })).status).toBe(200)
+    const callsBefore = state.rpcCalls.length
+
+    const res = await post(api, { body: coFormOrder({ status: 'completed' }) })
+    expect(res.status).toBe(200)
+    const body = await readBody<SuccessBody>(res)
+    expect(body.data).toEqual({ order_id: '281343516', action: 'noop_already_paid' })
+    expect(state.rpcCalls.length).toBe(callsBefore)
+    expect(state.webhookLogs.at(-1)?.['payload_sanitized']).toMatchObject({ action: 'noop_already_paid', raw_status: 'completed' })
+  })
+
+  it('order masih Pending, datang complete -> tetap diupdate menjadi Paid', async () => {
+    const { state, api } = await setup()
+    expect((await post(api, { body: coFormOrder({ status: 'pending' }) })).status).toBe(200)
+    expect(state.orders.find((r) => r['order_id'] === '281343516')?.['app_status']).toBe('Pending')
+
+    const res = await post(api, { body: coFormOrder({ status: 'complete' }) })
+    expect(res.status).toBe(200)
+    expect((await readBody<SuccessBody>(res)).data.action).toBe('updated')
+    expect(state.orders.find((r) => r['order_id'] === '281343516')?.['app_status']).toBe('Paid')
+  })
+})
