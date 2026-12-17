@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react'
 import { TIMESTAMP_DISPLAY_LIMIT } from '@dvflow/shared'
 import {
   EMPTY_PRESENSI_FILTERS,
-  toCommonFilters,
+  TIME_RANGE_CHIP,
+  describeTimeRange,
+  toPresensiSummaryFilters,
   type PresensiDateMode,
   type PresensiFilters,
 } from '../../lib/filters'
@@ -28,7 +30,7 @@ import { SearchInput, Select } from '../../ui/Field'
 import { Pagination } from '../../ui/Pagination'
 import { DataTable, TableCell, TableRow, type TableColumn } from '../../ui/Table'
 import { useFilterState } from '../shared/useFilterState'
-import { CONTROL_WIDTH } from '../shared/FilterControls'
+import { CONTROL_WIDTH, TimeRangeFilters } from '../shared/FilterControls'
 import { StandardFilterBar } from '../shared/StandardFilterBar'
 import { PresensiDetailDrawer } from './PresensiDetailDrawer'
 import { FollowUpModal } from '../order/FollowUpModal'
@@ -106,9 +108,9 @@ const DATE_MODE_STORAGE_KEY = 'dvflow.presensi.dateMode'
 
 function readDateMode(): PresensiDateMode {
   try {
-    return sessionStorage.getItem(DATE_MODE_STORAGE_KEY) === 'attendance' ? 'attendance' : 'order'
+    return sessionStorage.getItem(DATE_MODE_STORAGE_KEY) === 'order' ? 'order' : 'attendance'
   } catch {
-    return 'order'
+    return 'attendance'
   }
 }
 
@@ -117,8 +119,6 @@ export function PresensiPage() {
   // A30: Tampilan Apps Lapangan — filter dilipat, tabel menjadi kartu.
   const fieldMode = useFieldAppMode()
   const [showFilters, setShowFilters] = useState(false)
-  // Produk adalah scope global di bar atas; jangan dihitung sebagai filter halaman (A97).
-  const activeFilterCount = activeCommonFilters(state.filters).filter((chip) => chip.key !== 'productCode').length + (state.filters.attendanceStatus === '' ? 0 : 1)
   const { lists } = useConfigLists()
   const [sort, setSort] = useState<{ key: PresensiSortKey; direction: SortDirection }>({
     key: 'latest_activity',
@@ -129,16 +129,26 @@ export function PresensiPage() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const realtime = dateMode === 'attendance'
   const dateLabel = realtime ? 'Tanggal presensi' : 'Tanggal order'
+  // Produk adalah scope global di bar atas; jangan dihitung sebagai filter halaman (A97).
+  const activeFilterCount = activeCommonFilters(state.filters)
+    .filter((chip) => chip.key !== 'productCode' && !(realtime && chip.key === 'session'))
+    .length
+    + (state.filters.attendanceStatus === '' ? 0 : 1)
+    + (realtime && (state.filters.timeFrom.trim() !== '' || state.filters.timeTo.trim() !== '') ? 1 : 0)
 
   function chooseDateMode(mode: PresensiDateMode): void {
     if (mode === dateMode) return
     setDateMode(mode)
     setSelected(null)
     state.setPage(1)
-    // Status "Belum Hadir"/"Reschedule" tidak mungkin muncul di tab Realtime;
-    // bersihkan supaya pengguna tidak mendapat tabel kosong tanpa alasan.
-    if (mode === 'attendance' && state.filters.attendanceStatus !== '') {
-      state.update('attendanceStatus', '')
+    // Status "Belum Hadir"/"Reschedule" dan filter sesi tidak dipakai di tab Realtime;
+    // bersihkan agar tidak tertinggal tersembunyi saat berpindah tab.
+    if (mode === 'attendance') {
+      if (state.filters.attendanceStatus !== '') state.update('attendanceStatus', '')
+      if (state.filters.session !== '') state.update('session', '')
+    } else {
+      if (state.filters.timeFrom !== '') state.update('timeFrom', '')
+      if (state.filters.timeTo !== '') state.update('timeTo', '')
     }
     try {
       sessionStorage.setItem(DATE_MODE_STORAGE_KEY, mode)
@@ -172,7 +182,7 @@ export function PresensiPage() {
    * Dashboard). Dipisah dari tabel supaya pergantian halaman tidak memuat ulang KPI.
    */
   const summary = useAsyncData(
-    (signal) => fetchPresensiSummary(toCommonFilters(state.applied), dateMode, signal),
+    (signal) => fetchPresensiSummary(toPresensiSummaryFilters(state.applied), dateMode, signal),
     [`${appliedKey}:kpi`, dateMode],
   )
 
@@ -225,19 +235,19 @@ export function PresensiPage() {
       <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Basis tanggal presensi">
         <Button
           role="tab"
-          aria-selected={!realtime}
-          variant={realtime ? 'secondary' : 'primary'}
-          onClick={() => chooseDateMode('order')}
-        >
-          Berdasarkan Order
-        </Button>
-        <Button
-          role="tab"
           aria-selected={realtime}
           variant={realtime ? 'primary' : 'secondary'}
           onClick={() => chooseDateMode('attendance')}
         >
           Realtime Presensi
+        </Button>
+        <Button
+          role="tab"
+          aria-selected={!realtime}
+          variant={realtime ? 'secondary' : 'primary'}
+          onClick={() => chooseDateMode('order')}
+        >
+          Berdasarkan Orderan
         </Button>
       </div>
       <p className="mb-3 text-[13px] text-ink-soft">
@@ -262,6 +272,7 @@ export function PresensiPage() {
           removeFilter={state.removeFilter}
           clearAll={state.clearAll}
           dateLabel={dateLabel}
+          hideSession={realtime}
           search={
             <SearchInput
               id="presensi-search"
@@ -269,6 +280,7 @@ export function PresensiPage() {
               onChange={(value) => state.update('search', value)}
             />
           }
+          primaryExtra={realtime ? <TimeRangeFilters filters={state.filters} lists={lists} update={state.update} /> : undefined}
           extra={
             <Select
               id="filter-presensi-status"
@@ -283,12 +295,20 @@ export function PresensiPage() {
             />
           }
           extraChips={
-            state.filters.attendanceStatus === '' ? null : (
-              <FilterChip
-                label={`Presensi: ${state.filters.attendanceStatus}`}
-                onRemove={() => state.removeFilter('attendanceStatus')}
-              />
-            )
+            <>
+              {realtime && (state.filters.timeFrom.trim() !== '' || state.filters.timeTo.trim() !== '') ? (
+                <FilterChip
+                  label={`Jam: ${describeTimeRange(state.filters.timeFrom, state.filters.timeTo)}`}
+                  onRemove={() => state.removeFilter(TIME_RANGE_CHIP)}
+                />
+              ) : null}
+              {state.filters.attendanceStatus === '' ? null : (
+                <FilterChip
+                  label={`Presensi: ${state.filters.attendanceStatus}`}
+                  onRemove={() => state.removeFilter('attendanceStatus')}
+                />
+              )}
+            </>
           }
         />
       ) : null}

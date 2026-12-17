@@ -31,6 +31,13 @@ export type OrderFilters = CommonFilters & {
 
 export type PresensiFilters = CommonFilters & {
   attendanceStatus: string
+  timeFrom: string
+  timeTo: string
+}
+
+export type PresensiSummaryFilters = CommonFilters & {
+  timeFrom?: string
+  timeTo?: string
 }
 
 /**
@@ -62,6 +69,8 @@ export const EMPTY_ORDER_FILTERS: OrderFilters = {
 export const EMPTY_PRESENSI_FILTERS: PresensiFilters = {
   ...EMPTY_COMMON_FILTERS,
   attendanceStatus: '',
+  timeFrom: '',
+  timeTo: '',
 }
 
 export type PageSize = (typeof ALLOWED_PAGE_SIZES)[number]
@@ -117,14 +126,44 @@ export function toOrderArgs(filters: OrderFilters): Record<string, unknown> {
   }
 }
 
+export function toPresensiSummaryArgs(
+  filters: PresensiSummaryFilters,
+  dateMode: PresensiDateMode = 'order',
+): Record<string, unknown> {
+  const base = toFilterArgs(filters)
+  if (dateMode === 'attendance') {
+    return {
+      ...base,
+      p_session: null,
+      p_date_mode: dateMode,
+      p_time_from: emptyToNull(filters.timeFrom ?? ''),
+      p_time_to: emptyToNull(filters.timeTo ?? ''),
+    }
+  }
+  return {
+    ...base,
+    p_date_mode: dateMode,
+    p_time_from: null,
+    p_time_to: null,
+  }
+}
+
 export function toPresensiArgs(
   filters: PresensiFilters,
   dateMode: PresensiDateMode = 'order',
 ): Record<string, unknown> {
   return {
-    ...toFilterArgs(filters),
+    ...toPresensiSummaryArgs(filters, dateMode),
     p_attendance_status: emptyToNull(filters.attendanceStatus),
-    p_date_mode: dateMode,
+  }
+}
+
+/** Ambil filter ringkasan Presensi tanpa filter status baris (K46), sambil membawa rentang jam. */
+export function toPresensiSummaryFilters(filters: PresensiFilters): PresensiSummaryFilters {
+  return {
+    ...toCommonFilters(filters),
+    timeFrom: filters.timeFrom,
+    timeTo: filters.timeTo,
   }
 }
 
@@ -156,6 +195,17 @@ export type ActiveFilter = { key: string; label: string }
 
 /** Key chip gabungan rentang tanggal (dateFrom + dateTo). */
 export const DATE_RANGE_CHIP = 'dateRange'
+/** Key chip gabungan rentang jam (timeFrom + timeTo) di tab Realtime Presensi. */
+export const TIME_RANGE_CHIP = 'timeRange'
+
+export function describeTimeRange(fromRaw: string, toRaw: string): string {
+  const from = fromRaw.trim()
+  const to = toRaw.trim()
+  if (from === '' && to === '') return 'Semua jam'
+  if (from !== '' && to !== '') return `${from} – ${to} WIB`
+  if (from !== '') return `Mulai ${from} WIB`
+  return `Sampai ${to} WIB`
+}
 
 export type FilterLabels = {
   product?: string
@@ -194,6 +244,9 @@ export function activeCommonFilters(filters: CommonFilters, labels: FilterLabels
  */
 export function clearFilter<T extends CommonFilters>(filters: T, key: string): T {
   if (key === DATE_RANGE_CHIP) return { ...filters, dateFrom: '', dateTo: '' }
+  if (key === TIME_RANGE_CHIP && 'timeFrom' in filters && 'timeTo' in filters) {
+    return { ...filters, timeFrom: '', timeTo: '' }
+  }
   if (!(key in filters)) return filters
   return { ...filters, [key]: '' }
 }

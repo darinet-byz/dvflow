@@ -6,6 +6,7 @@ import { FilterChip } from '../../ui/Filters'
 import {
   AdvertiserFilter,
   BatchFilter,
+  CONTROL_WIDTH,
   CityFilter,
   DateRangeFilters,
   EventTypeFilter,
@@ -34,9 +35,11 @@ export function StandardFilterBar<T extends CommonFilters>({
   clearAll,
   search,
   viewControls,
+  primaryExtra,
   extra,
   extraChips,
   dateLabel,
+  hideSession = false,
 }: {
   filters: T
   lists: ConfigLists | null
@@ -45,23 +48,30 @@ export function StandardFilterBar<T extends CommonFilters>({
   clearAll: () => void
   search?: ReactNode
   viewControls?: ReactNode
+  /** Filter tambahan di baris utama (mis. rentang jam di tab Realtime Presensi). */
+  primaryExtra?: ReactNode
   /** Filter khusus halaman, selalu di baris Filter Lain. */
   extra?: ReactNode
   extraChips?: ReactNode
   /** A68: halaman Presensi membedakan "Tanggal order" dan "Tanggal presensi". */
   dateLabel?: string
+  /** Sembunyikan filter sesi (mis. tab Realtime Presensi memakai rentang jam). */
+  hideSession?: boolean
 }) {
   const [showMore, setShowMore] = useState(false)
   // Produk adalah scope global di bar atas; chip produk di sini hanya akan menjadi duplikat.
-  const chips = activeCommonFilters(filters, { date: dateLabel }).filter((chip) => chip.key !== 'productCode')
+  const chips = activeCommonFilters(filters, { date: dateLabel }).filter(
+    (chip) => chip.key !== 'productCode' && !(hideSession && chip.key === 'session'),
+  )
   const controls = { filters, lists, update }
-  const activeSecondary = [filters.eventType, filters.session, filters.city].filter((value) => value.trim() !== '').length
+  const activeSecondary = [filters.eventType, hideSession ? '' : filters.session, filters.city].filter((value) => value.trim() !== '').length
   const expanded = showMore
   return (
     <div className="filter-bar flex min-w-0 flex-col gap-2.5 rounded-lg border border-line bg-card p-3.5" data-testid="standard-filter-bar">
       <div className="filter-row flex min-w-0 flex-wrap items-center gap-2.5" data-filter-row="primary">
         {search}
         <DateRangeFilters {...controls} label={dateLabel} />
+        {primaryExtra}
         <BatchFilter {...controls} />
         <AdvertiserFilter {...controls} />
         {viewControls}
@@ -71,13 +81,13 @@ export function StandardFilterBar<T extends CommonFilters>({
           <Select
             id="source-filter"
             ariaLabel="Filter sumber pendaftaran"
-            className="w-[190px]"
+            className={CONTROL_WIDTH}
             value={filters.source}
             onChange={(value) => update('source', value)}
             options={[{ value: '', label: 'Semua Sumber' }, { value: 'orderonline', label: 'Via Iklan' }, { value: 'ots', label: 'OTS' }]}
           />
           <EventTypeFilter {...controls} />
-          <SessionFilter {...controls} />
+          {hideSession ? null : <SessionFilter {...controls} />}
           <CityFilter {...controls} />
           {extra}
         </div>

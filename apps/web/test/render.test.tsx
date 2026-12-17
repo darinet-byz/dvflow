@@ -157,6 +157,7 @@ const { ToastProvider } = await import('../src/ui/Toast')
 
 afterEach(() => {
   cleanup()
+  sessionStorage.clear()
 })
 
 function renderPage(element: ReactElement): void {
@@ -255,6 +256,7 @@ describe('tabel Presensi (PRD §103, §105)', () => {
     const queries = await import('../src/lib/queries')
     vi.mocked(queries.fetchDashboardSummary).mockClear()
     renderPage(<PresensiPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Berdasarkan Orderan' }))
     expect(await screen.findByText(/Belum Hadir/)).toBeDefined()
     expect(queries.fetchPresensiSummary).toHaveBeenCalled()
     expect(queries.fetchDashboardSummary).not.toHaveBeenCalled()
@@ -283,6 +285,7 @@ describe('tabel Presensi (PRD §103, §105)', () => {
   it('A61: filter status hanya menawarkan status peserta Paid', async () => {
     renderPage(<PresensiPage />)
 
+    fireEvent.click(await screen.findByRole('tab', { name: 'Berdasarkan Orderan' }))
     fireEvent.click(await screen.findByRole('button', { name: /Filter Lain/ }))
     const select = await screen.findByLabelText('Filter status presensi')
     const values = Array.from((select as HTMLSelectElement).options).map((option) => option.value)

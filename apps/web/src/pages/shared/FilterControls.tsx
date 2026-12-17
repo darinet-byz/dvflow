@@ -4,6 +4,7 @@ import { SuggestInput } from '../../ui/SuggestInput'
 import { describeRecentBatch, useRecentBatches } from '../../lib/recent-batches'
 import type { CommonFilters } from '../../lib/filters'
 import { DateRangeField } from './DateRangeField'
+import { TimeRangeField } from './TimeRangeField'
 import type { ConfigLists } from '../../lib/queries'
 
 /**
@@ -91,6 +92,23 @@ export function DateRangeFilters<T extends CommonFilters>(
       onChange={(range) => {
         props.update('dateFrom' as keyof T, range.from)
         props.update('dateTo' as keyof T, range.to)
+      }}
+    />
+  )
+}
+
+export function TimeRangeFilters<T extends CommonFilters & { timeFrom: string; timeTo: string }>(
+  props: FilterControlsProps<T>,
+) {
+  return (
+    <TimeRangeField
+      className={CONTROL_WIDTH}
+      from={props.filters.timeFrom}
+      to={props.filters.timeTo}
+      disabled={props.disabled === true}
+      onChange={(range) => {
+        props.update('timeFrom' as keyof T, range.from)
+        props.update('timeTo' as keyof T, range.to)
       }}
     />
   )

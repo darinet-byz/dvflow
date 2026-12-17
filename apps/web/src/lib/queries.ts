@@ -1,7 +1,7 @@
 import { EVENT_TYPE_NAME_BY_KIND, type EventKind } from '@dvflow/shared'
 import { cacheIsFresh, createConfigCache } from './config-cache'
-import type { CommonFilters, OrderFilters, PageSize, PresensiDateMode, PresensiFilters } from './filters'
-import { toFilterArgs, toOrderArgs, toPresensiArgs } from './filters'
+import type { CommonFilters, OrderFilters, PageSize, PresensiDateMode, PresensiFilters, PresensiSummaryFilters } from './filters'
+import { toFilterArgs, toOrderArgs, toPresensiArgs, toPresensiSummaryArgs } from './filters'
 import { supabaseRpc, supabaseSelect } from './supabase-rest'
 export { CONFIG_CACHE_TTL_MS, invalidateConfigCaches } from './config-cache'
 
@@ -300,14 +300,11 @@ export async function fetchDashboardSummary(filters: CommonFilters, signal?: Abo
 }
 
 export async function fetchPresensiSummary(
-  filters: CommonFilters,
+  filters: PresensiSummaryFilters,
   dateMode: PresensiDateMode = 'order',
   signal?: AbortSignal,
 ): Promise<PresensiSummary> {
-  return supabaseRpc<PresensiSummary>('presensi_summary', {
-    ...toFilterArgs(filters),
-    p_date_mode: dateMode,
-  }, signal)
+  return supabaseRpc<PresensiSummary>('presensi_summary', toPresensiSummaryArgs(filters, dateMode), signal)
 }
 
 export async function fetchOrdersPage(

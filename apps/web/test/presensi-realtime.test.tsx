@@ -43,6 +43,7 @@ const queries = await import('../src/lib/queries')
 
 afterEach(() => {
   cleanup()
+  sessionStorage.clear()
   vi.clearAllMocks()
 })
 
@@ -56,26 +57,63 @@ function renderPage(): void {
   )
 }
 
-describe('A68: tab Presensi Acara', () => {
-  it('default Berdasarkan Order memakai p_date_mode order dan menampilkan rincian Online/OTS', async () => {
+describe('A68 & A112: tab Presensi Acara', () => {
+  it('urutan tab Realtime Presensi dulu lalu Berdasarkan Orderan, dan default ke Realtime Presensi', async () => {
     renderPage()
 
-    const orderTab = await screen.findByRole('tab', { name: 'Berdasarkan Order' })
-    expect(orderTab.getAttribute('aria-selected')).toBe('true')
-    expect(await screen.findByText(/Via Iklan 2 · OTS 1/)).toBeDefined()
-    expect(queries.fetchPresensiPage).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'order', expect.anything())
-    expect(queries.fetchPresensiSummary).toHaveBeenCalledWith(expect.anything(), 'order', expect.anything())
-  })
-
-  it('tab Realtime Presensi memakai p_date_mode attendance dan card Total Peserta Hari Ini', async () => {
-    renderPage()
-
-    fireEvent.click(await screen.findByRole('tab', { name: 'Realtime Presensi' }))
-
+    const tabs = await screen.findAllByRole('tab')
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Realtime Presensi', 'Berdasarkan Orderan'])
+    expect(tabs[0]?.getAttribute('aria-selected')).toBe('true')
     expect(await screen.findByText('Total Peserta Hari Ini')).toBeDefined()
     expect(screen.getByText(/tiap 5 detik/)).toBeDefined()
-    expect(queries.fetchPresensiPage).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), 'attendance', expect.anything())
-    expect(queries.fetchPresensiSummary).toHaveBeenLastCalledWith(expect.anything(), 'attendance', expect.anything())
+    expect(await screen.findByText(/Via Iklan 2 · OTS 1/)).toBeDefined()
+    expect(queries.fetchPresensiPage).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'attendance', expect.anything())
+    expect(queries.fetchPresensiSummary).toHaveBeenCalledWith(expect.anything(), 'attendance', expect.anything())
+  })
+
+  it('tab Berdasarkan Orderan memakai p_date_mode order dan menampilkan Filter sesi', async () => {
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Berdasarkan Orderan' }))
+
+    const orderTab = await screen.findByRole('tab', { name: 'Berdasarkan Orderan' })
+    expect(orderTab.getAttribute('aria-selected')).toBe('true')
+    expect(await screen.findByText('Jumlah Tiket')).toBeDefined()
+    expect(queries.fetchPresensiPage).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), 'order', expect.anything())
+    expect(queries.fetchPresensiSummary).toHaveBeenLastCalledWith(expect.anything(), 'order', expect.anything())
+    expect(screen.queryByLabelText('Filter rentang jam')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter Lain/ }))
+    expect(screen.getByLabelText('Filter sesi')).toBeDefined()
+  })
+
+  it('tab Realtime Presensi menghapus Filter sesi dan menyaring dengan Filter rentang jam', async () => {
+    renderPage()
+
+    await screen.findByLabelText('Filter rentang jam')
+    fireEvent.click(screen.getByRole('button', { name: /Filter Lain/ }))
+    expect(screen.queryByLabelText('Filter sesi')).toBeNull()
+
+    fireEvent.click(screen.getByLabelText('Filter rentang jam'))
+    fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '08:00' } })
+    fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '12:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Terapkan' }))
+
+    expect(await screen.findByText('Jam: 08:00 – 12:00 WIB')).toBeDefined()
+    expect(queries.fetchPresensiPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ timeFrom: '08:00', timeTo: '12:00', session: '' }),
+      expect.anything(),
+      'attendance',
+      expect.anything(),
+    )
+    expect(queries.fetchPresensiSummary).toHaveBeenLastCalledWith(
+      expect.objectContaining({ timeFrom: '08:00', timeTo: '12:00', session: '' }),
+      'attendance',
+      expect.anything(),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Hapus filter Jam: 08:00 – 12:00 WIB/ }))
+    expect(screen.queryByText('Jam: 08:00 – 12:00 WIB')).toBeNull()
   })
 
   it('A73: kartu Sisa Tiket membuka daftar order Hadir Sebagian dan bisa ditutup', async () => {

@@ -3,9 +3,11 @@ import {
   EMPTY_COMMON_FILTERS,
   EMPTY_ORDER_FILTERS,
   EMPTY_PRESENSI_FILTERS,
+  TIME_RANGE_CHIP,
   activeCommonFilters,
   clearAllFilters,
   clearFilter,
+  describeTimeRange,
   effectiveSearch,
   hasStructuredFilters,
   pageRange,
@@ -13,6 +15,7 @@ import {
   toFilterArgs,
   toOrderArgs,
   toPresensiArgs,
+  toPresensiSummaryArgs,
   totalPages,
 } from '../src/lib/filters'
 
@@ -87,10 +90,45 @@ describe('pemetaan filter ke argumen RPC', () => {
     expect(args['p_payment_method']).toBe('bank_transfer')
   })
 
-  it('halaman Presensi menambah status presensi', () => {
+  it('halaman Presensi menambah status presensi dan rentang jam di mode attendance', () => {
     const args = toPresensiArgs({ ...EMPTY_PRESENSI_FILTERS, attendanceStatus: 'Hadir' })
     expect(args['p_attendance_status']).toBe('Hadir')
     expect(args).not.toHaveProperty('p_app_status')
+    expect(args['p_time_from']).toBeNull()
+    expect(args['p_time_to']).toBeNull()
+
+    const realtimeArgs = toPresensiArgs({
+      ...EMPTY_PRESENSI_FILTERS,
+      session: 'S1',
+      timeFrom: '08:00',
+      timeTo: '12:00',
+    }, 'attendance')
+    expect(realtimeArgs['p_session']).toBeNull()
+    expect(realtimeArgs['p_time_from']).toBe('08:00')
+    expect(realtimeArgs['p_time_to']).toBe('12:00')
+
+    const summaryArgs = toPresensiSummaryArgs({
+      ...EMPTY_PRESENSI_FILTERS,
+      session: 'S1',
+      timeFrom: '13:00',
+      timeTo: '17:00',
+    }, 'attendance')
+    expect(summaryArgs['p_session']).toBeNull()
+    expect(summaryArgs['p_time_from']).toBe('13:00')
+    expect(summaryArgs['p_time_to']).toBe('17:00')
+    expect(summaryArgs).not.toHaveProperty('p_attendance_status')
+  })
+
+  it('describeTimeRange dan clearFilter TIME_RANGE_CHIP bekerja benar', () => {
+    expect(describeTimeRange('', '')).toBe('Semua jam')
+    expect(describeTimeRange('08:00', '12:00')).toBe('08:00 – 12:00 WIB')
+    expect(describeTimeRange('08:00', '')).toBe('Mulai 08:00 WIB')
+    expect(describeTimeRange('', '12:00')).toBe('Sampai 12:00 WIB')
+
+    const cleared = clearFilter({ ...EMPTY_PRESENSI_FILTERS, timeFrom: '08:00', timeTo: '12:00', city: 'Solo' }, TIME_RANGE_CHIP)
+    expect(cleared.timeFrom).toBe('')
+    expect(cleared.timeTo).toBe('')
+    expect(cleared.city).toBe('Solo')
   })
 })
 
