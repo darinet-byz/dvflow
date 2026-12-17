@@ -43,7 +43,10 @@ if (/(^|\n)\s*(import|export)[\s{]/.test(bundle)) {
 if (!bundle.trimStart().startsWith('(function')) {
   fail('bundel bukan IIFE.')
 }
-console.log(`1. bentuk skrip   : IIFE klasik, tanpa impor (${(bundle.length / 1024).toFixed(1)} KB)`)
+if (/(\?\.)|(\?\?)|\basync\b|\bawait\b/.test(bundle)) {
+  fail('bundel memuat syntax ES2017+/ES2020 (async/await/?. /??) yang bisa gagal di WebView lama.')
+}
+console.log(`1. bentuk skrip   : IIFE klasik, bebas async/?. /?? (${(bundle.length / 1024).toFixed(1)} KB)`)
 
 // 2. Jalankan dengan DOM tiruan --------------------------------------------
 const container = {
@@ -73,6 +76,9 @@ try {
 
 if (!container.innerHTML.includes('<svg')) {
   fail('skrip tidak memasang <svg> ke wadah QR.')
+}
+if (!container.innerHTML.includes('color-scheme:only light') || !container.innerHTML.includes('forced-color-adjust:none')) {
+  fail('SVG QR kehilangan proteksi Dark Mode A106.')
 }
 console.log(`2. dijalankan     : <svg> terpasang (${container.innerHTML.length} byte markup)`)
 if (container.attributes['data-qr-ready'] !== 'true') fail('penanda data-qr-ready tidak diset.')
